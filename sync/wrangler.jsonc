@@ -1,0 +1,12 @@
+{
+  "name": "songyue-saves",
+  "main": "worker.mjs",
+  "compatibility_date": "2025-10-01",
+  "vars": {
+    "SITE_ORIGIN": "https://YOURNAME.github.io",
+    "SAVE_REPO": "YOURNAME/songyue-private-saves"
+  },
+  "ratelimits": [
+    { "name": "LIMITER", "namespace_id": "1048", "simple": { "limit": 24, "period": 60 } }
+  ]
+}

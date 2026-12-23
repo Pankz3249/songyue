@@ -1,0 +1,136 @@
+// 松间月 • 首页和同一网站内的棋局共用一个播放器。
+(function(){
+ 'use strict';
+ const landing=!!document.querySelector('main .grid a[href="./go.html"]');
+ const pref='songyue.music.1';
+ const $=id=>document.getElementById(id);
+ let parentHub;
+ try{if(window.parent!==window&&window.parent.location.origin===location.origin)parentHub=window.parent.songyueHub}catch{}
+ function makePlayer(){
+  let settings={enabled:true,volume:36},activated=false,failed=false,wants=false;
+  const storageKey=pref+':progress';
+  try{
+   const s=JSON.parse(localStorage.getItem(pref));
+   if(typeof s?.enabled==='boolean')settings.enabled=s.enabled;
+   if(Number.isFinite(s?.volume))settings.volume=Math.max(1,Math.min(100,s.volume));
+  }catch{}
+  const track=new Audio();
+  track.preload='metadata';track.loop=true;
+  track.src='./Song-Jian-Yue.mp3';
+  const watchers=new Set();
+  function update(){
+   const data={...settings,playing:!track.paused&&!track.ended,failed,wants};
+   for(const fn of watchers)fn(data);
+  }
+  function keep(){try{localStorage.setItem(pref,JSON.stringify(settings))}catch{}}
+  function bookmark(){try{if(track.currentTime>0)sessionStorage.setItem(storageKey,String(track.currentTime))}catch{}}
+  function volume(value){
+   settings.volume=Math.max(1,Math.min(100,Number(value)||1));
+   try{track.volume=settings.volume/100}catch{}
+   keep();update();
+  }
+  function start(explicit=false){
+   if(!settings.enabled||document.hidden||!activated||wants||!track.paused)return;
+   if(failed&&!explicit)return;
+   if(explicit&&track.error)track.load();
+   failed=false;wants=true;update();
+   const pending=track.play();
+   if(pending)pending.catch(e=>{
+    wants=false;
+    if(e.name!=='AbortError'&&e.name!=='NotAllowedError')failed=true;
+    update();
+   });
+  }
+  function pause(){wants=false;bookmark();track.pause();update()}
+  track.addEventListener('loadedmetadata',()=>{
+   try{const pos=Number(sessionStorage.getItem(storageKey));if(pos>0&&pos<track.duration-0.02)track.currentTime=pos}catch{}
+  },{once:true});
+  track.addEventListener('playing',()=>{wants=false;failed=false;update()});
+  track.addEventListener('pause',()=>{wants=false;update()});
+  track.addEventListener('error',()=>{failed=true;wants=false;update()});
+  volume(settings.volume);
+  document.addEventListener('visibilitychange',()=>document.hidden?pause():start());
+  window.addEventListener('pagehide',pause);
+  window.addEventListener('pageshow',()=>start());
+  return {
+   toggle(){
+    activated=true;
+    if(wants||!track.paused){settings.enabled=false;pause()}
+    else{settings.enabled=true;start(true)}
+    keep();update();
+   },
+   wake(){activated=true;start()},
+   volume,subscribe(fn){watchers.add(fn);update();return ()=>watchers.delete(fn)}
+  };
+ }
+ const player=parentHub?.player||makePlayer();
+ const btn=$('musicSwitch'),slider=$('musicVolume'),panel=$('musicSettings'),more=$('musicMore');
+ const renderMusic=s=>{
+  const on=!s.failed&&(s.playing||s.wants);
+  const action=s.failed?'重新加载音乐':on?'暂停音乐':'播放音乐';
+  btn.classList.toggle('on',on);
+  btn.classList.toggle('unavailable',s.failed);
+  btn.title=action+' · 松间月';
+  btn.setAttribute('aria-label',btn.title);
+  btn.setAttribute('aria-pressed',String(on));
+  $('musicState').textContent=s.failed?'音乐未加载，请检查 MP3 文件':on?'松间月 · 播放中':'松间月 · 已暂停';
+  slider.value=String(s.volume);$('musicReading').textContent=s.volume+'%';
+  if($('musicLabel'))$('musicLabel').textContent=s.failed?'重新加载':on?'松间月':'播放音乐';
+ };
+ const detach=player.subscribe(renderMusic);
+ if(parentHub){window.songyueDetach=detach;window.addEventListener('pagehide',detach,{once:true})}
+ function expand(visible){
+  panel.hidden=!visible;
+  more.setAttribute('aria-expanded',String(visible));
+ }
+ btn.addEventListener('click',player.toggle);
+ more.addEventListener('click',()=>expand(panel.hidden));
+ slider.addEventListener('input',()=>{player.volume(slider.value);player.wake()});
+ document.addEventListener('click',ev=>{
+  if(ev.target.closest('#musicDesk'))return;
+  expand(false);player.wake();
+ },true);
+ document.addEventListener('keydown',ev=>{
+  if(ev.target.closest?.('#musicDesk')){
+   if(ev.key==='Escape'){expand(false);more.focus()}
+   if(ev.key.startsWith('Arrow'))ev.stopPropagation();
+   return;
+  }
+  if(ev.key==='Escape')expand(false);
+  if(!ev.ctrlKey&&!ev.altKey&&!ev.metaKey&&['Enter',' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(ev.key))player.wake();
+ },true);
+ if(parentHub){
+  const exit=$('home').onclick;
+  $('home').onclick=()=>{if(document.body.dataset.view==='hall')parentHub.home();else exit()};
+ }
+ if(!landing||!/^https?:$/.test(location.protocol))return;
+ const main=document.querySelector('main'),title=document.title;
+ let frame=null;
+ function draw(){
+  const kind=location.hash.slice(1);
+  if(frame){
+   try{frame.contentWindow.songyueDetach?.();frame.contentWindow.songCloudDetach?.();frame.contentWindow.stopLink?.()}catch{}
+   frame.remove();frame=null;
+  }
+  const inGame=kind==='go'||kind==='gomoku';
+  main.hidden=inGame;document.documentElement.classList.toggle('inGame',inGame);
+  if(!inGame){document.title=title;return}
+  const caption=kind==='go'?'技能围棋':'技能五子棋';
+  frame=document.createElement('iframe');frame.id='gamePage';
+  frame.title=caption;frame.allow='autoplay; clipboard-write';frame.src='./'+kind+'.html';
+  document.title=caption+' · 松月棋社';document.body.appendChild(frame);
+ }
+ window.songyueHub={player,home(){
+  if(history.state?.songyue){history.back();return}
+  history.replaceState(null,'',location.pathname+location.search);
+  draw();
+ }};
+ for(const a of main.querySelectorAll('.grid a'))a.addEventListener('click',e=>{
+  if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();
+  const kind=a.getAttribute('href').includes('gomoku')?'gomoku':'go';
+  history.pushState({songyue:true},'','#'+kind);draw();
+ });
+ window.addEventListener('popstate',draw);
+ draw();
+})();
