@@ -27,7 +27,8 @@ function check(games){
  for(const [k,g] of Object.entries(games)){
   if(!keys.includes(k)||g?.v!==5||!g.stats||!g.meta||!g.slots||typeof g.slots!=='object'||!Array.isArray(g.meta.unlocked))throw Error('存档版本不兼容');
   for(const [m,slot] of Object.entries(g.slots)){
-   if(!/^[0-8]$/.test(m)||!slot?.g||slot.g.net||Number(m)!==slot.g.mode||!Array.isArray(slot.g.b)||!Array.isArray(slot.g.log))throw Error('棋局存档无效');
+   const extra=k===keys[1]&&slot?.g?.steady===true?10:0;
+   if(!/^1?[0-8]$/.test(m)||!slot?.g||slot.g.net||Number(m)-extra!==slot.g.mode||slot.g.mode<0||slot.g.mode>8||!Array.isArray(slot.g.b)||!Array.isArray(slot.g.log))throw Error('棋局存档无效');
   }
  }
  return games;

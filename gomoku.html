@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#091e20"><title>技能五子棋 · 不讲武德 | 松月棋社 V5.1</title>
+<meta name="theme-color" content="#091e20"><title>技能五子棋 · 不讲武德 | 松月棋社 V5.2</title>
 <style>
 :root{
  --gold:#f5d394;--amber:#e9b96f;--paper:#fcf2d8;--dim:#adc5be;--jade:#63e4cc;--edge:#b29a6373;
@@ -619,6 +619,31 @@ body header{position:relative;z-index:4}
 @media(max-width:480px){body[data-view=hall] .top nav.tools{gap:4px}.top nav.tools{gap:3px}body:not([data-view=hall]) #home h1{font-size:16px}.top #musicSettings{right:-26px}body:not([data-view=hall]):not(.inRoom) .top #home{display:none}}
 @media(max-width:365px){body[data-view=hall] .top .tools #shop span{display:none}body[data-view=hall] .top nav.tools{gap:3px}}
 
+
+.minorModes{grid-template-columns:repeat(4,minmax(0,1fr))}
+.netChoices{grid-template-columns:repeat(3,minmax(0,1fr))}
+.saveButtons .dropSave{border:1px solid #b86e5c88;background:#40212088;color:#ffb59f}
+#spellNotice{position:absolute;z-index:5;top:6%;left:50%;transform:translateX(-50%);display:flex;align-items:center;text-align:left;gap:12px;padding:16px 28px 16px 15px;width:min(92%,390px);border:1px solid #edca86;box-shadow:0 12px 38px #02141588,inset 0 0 0 4px #163735,inset 0 0 0 5px #eac2814d;border-radius:12px;background:linear-gradient(110deg,#193e3c,#062225fa);color:#f8ecd2;animation:castIn .4s ease-out;cursor:pointer}
+#spellNotice.foe{background:linear-gradient(110deg,#652b22,#261f20);box-shadow:0 14px 38px #0a1216a8,inset 0 0 0 4px #47251f,inset 0 0 0 5px #ecbf7777}
+#spellNotice .picture{width:58px;height:58px;flex:none}
+#spellNotice strong,#spellNotice small,#spellNotice em{display:block}
+#spellNotice strong{color:#ffda93;font:700 23px/1.4 var(--serif);letter-spacing:2px}
+#spellNotice small{color:#9fe9d4;font-size:13px}
+#spellNotice.foe small{color:#ffbea2}
+#spellNotice b{position:absolute;right:11px;top:7px;font:18px serif}
+#spellNotice span{font:14px/1.5 sans-serif}
+#spellNotice em{color:#f2d3a0;font:12px/1.4 sans-serif;margin-top:4px}
+@keyframes castIn{from{opacity:0;transform:translate(-50%,-18px) scale(.88)}65%{transform:translateX(-50%) scale(1.03)}}
+@media(max-width:740px){.minorModes{grid-template-columns:repeat(2,1fr)}.saveSlot{display:flex;flex-wrap:wrap}.saveButtons{margin-left:auto}.saveName{flex-wrap:wrap}.saveButtons button{min-width:48px}.netChoices button{font-size:13px}}
+@media(max-width:420px){#spellNotice{gap:7px;padding:12px 22px 12px 11px}#spellNotice .picture{width:43px;height:43px}#spellNotice strong{font-size:20px}#spellNotice span{font-size:13px}}
+#musicSettings .songs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#musicDesk .songs button{border:1px solid #d8bc7840;padding:3px;color:#ebe2d0}
+#musicDesk .songs button[aria-pressed=true]{color:#fbda94;border-color:#e6c98788;background:#b3913922}
+.dropRoom{color:#f9b79e;font-size:13px;white-space:nowrap;padding:8px}
+#spellNotice[hidden]{display:none!important}
+#spellNotice .variant{flex:none}
+.saveName small{overflow-wrap:anywhere}
+@media(max-width:740px){.onlineStrip{flex-wrap:wrap;justify-content:center}.onlineStrip .dropRoom{padding:4px 8px}}
 </style><link rel="stylesheet" href="./cloud.css"></head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -633,15 +658,15 @@ body header{position:relative;z-index:4}
 </svg><h1>技能五子棋</h1><span class="seal" aria-label="不讲武德">不讲<br>武德</span></button>
 <button id="mode" aria-label="返回大厅" title="保存进度并返回大厅">返回大厅</button>
 <div id="roomInfo" hidden></div><nav class="tools"><button id="shop" aria-label="局外商店" title="局外商店"></button><button id="statsBtn" aria-label="生涯战绩" title="生涯战绩"></button><button id="help" aria-label="玩法说明" title="玩法说明"></button><div id="musicDesk">
-<button type="button" id="musicSwitch" aria-label="播放音乐 · 松间月" aria-pressed="false" title="播放音乐 · 松间月"><svg class="note" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/><path class="musicCut" d="M3 3 21 21"/></svg></button>
+<button type="button" id="musicSwitch" aria-label="播放音乐 · 烟花巷" aria-pressed="false" title="播放音乐 · 烟花巷"><svg class="note" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/><path class="musicCut" d="M3 3 21 21"/></svg></button>
 <button type="button" id="musicMore" aria-controls="musicSettings" aria-expanded="false" aria-label="音乐音量" title="音乐音量"><svg viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 4l5 5 5-5"/></svg></button>
-<div id="musicSettings" hidden><strong id="musicState">松间月</strong><label for="musicVolume">音乐音量 <output id="musicReading" for="musicVolume">36%</output></label><input type="range" id="musicVolume" min="1" max="100" value="36"></div>
+<div id="musicSettings" hidden><strong id="musicState">烟花巷</strong><div class="songs"><button type="button" id="song0">烟花巷</button><button type="button" id="song1">松间月</button></div><label for="musicVolume">音乐音量 <output id="musicReading" for="musicVolume">80%</output></label><input type="range" id="musicVolume" min="1" max="100" value="80"></div>
 </div><button id="sound"></button></nav>
 </div></header>
 <div id="cBar"><button id="cloudChip" type="button" title="存档与同步"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 18H6A5 5 0 0 1 5.6 8a6.8 6.8 0 0 1 13.1 1.1A4.5 4.5 0 0 1 18 18h-1M12 21V10m-4 4 4-4 4 4"/></svg><span>存档与同步</span></button></div>
 <section id="hall" hidden></section><section id="route" hidden></section><main id="game" hidden>
 <section id="stage" class="line"></section>
-<section id="wood"><canvas id="board" width="1200" height="1200" tabindex="0" aria-label="十五路棋盘，可点击交叉点，或用方向键移动、回车落子"></canvas><div id="fx"></div></section>
+<section id="wood"><canvas id="board" width="1200" height="1200" tabindex="0" aria-label="十五路棋盘，可点击交叉点，或用方向键移动、回车落子"></canvas><div id="fx"></div><button type="button" id="spellNotice" aria-live="assertive" title="关闭技能提示" hidden></button></section>
 <section id="actions" class="line panel"><div id="status" role="status"></div><button id="undo"></button><button id="cancel" hidden>取消技能</button><button id="resultBtn" hidden>查看结算</button><div class="midline"></div><button id="restart"></button></section>
 <section id="players" class="panel"></section>
 <section id="hand" class="panel"><button id="forecast" hidden data-do="enemy"></button><div class="line" id="handHead"><h3 id="handTitle"></h3><button id="reroll"></button></div><div id="cards"></div><div id="handFoot" class="line"></div></section>
@@ -715,12 +740,12 @@ const MODES=[
  ['江湖闯关','单人 · 随机技能，连闯五关','mountain'],
  ['经典五子棋','双人 · 轮流落子，纯粹对弈','grid'],
  ['经典人机','单人 · 四档难度，磨炼棋艺','cpu'],
- ['技能竞技','双人 · 每种招式限用一次','sword'],
- ['技能人机','单人 · 与会施法的棋手过招','flame'],
- ['双人抽卡','随机技能 · 同屏暗牌','sword'],
+ ['旧版双人','旧版固定技能池','sword'],
+ ['旧版人机','旧版固定技能池','flame'],
+ ['技能竞技','随机技能 · 同屏暗牌','sword'],
  ['神仙打架','双人 · 无限能量，技能冷却','bolt'],
  ['奇妙爬塔','单人冒险 · 九层闯关','tower'],
- ['人机抽卡','四档难度 · 双方暗牌','cards']
+ ['技能人机','四档难度 · 双方暗牌','cards']
 ];
 const LEVELS=['简单','普通','困难','棋圣'], NUM=['一','二','三','四','五'];
 const STAGES=[
@@ -851,6 +876,7 @@ function waitToCast(g){
  return Math.max(0,((a.castAt??-10)+3)-a.moves,first-a.moves);
 }
 function finishFight(g,w){
+ g.run.borrowed=[...new Set([...(g.run.borrowed||[]),...g.ps[1].hand.filter(i=>!g.run.kit.includes(i))])];
  const r=g.run,f=FOES[r.foe];
  const success=w===1;
  if(success){
@@ -858,7 +884,12 @@ function finishFight(g,w){
  }else if(w===2)r.hp=Math.max(0,r.hp-1);
  const payout=success?f.xp:(w===2&&g.ps[1].moves>=5&&g.log[0]?.text!=='认输'?5:0);
  g.gained={xp:payout,coins:success&&f.coins?f.coins+(g.bonus||0):0};
- r.xp+=payout;r.coins+=g.gained.coins;
+ r.coins+=g.gained.coins;
+ if(success&&r.wins===5){
+  g.cashout={coins:r.coins,xp:Math.floor(r.coins/5)};
+  g.gained.xp+=g.cashout.xp;r.coins=0;
+ }
+ r.xp+=g.gained.xp;
  r.phase=!r.hp||r.wins===5?'over':'result';
 }
 function retryBattle(g){
@@ -866,8 +897,15 @@ function retryBattle(g){
  const r=clone(g.run);r.phase='fight';r.attempt++;
  return newGame(7,0,r);
 }
+function distinctStock(r,offer){
+ const held=new Set([...r.kit,...(r.borrowed||[])].map(Number)),names=new Set([...held].map(i=>SKILLS[i]?.[0]));
+ return (offer||[]).map(Number).filter(i=>{
+  if(!SKILLS[i]||names.has(SKILLS[i][0]))return false;
+  names.add(SKILLS[i][0]);return true;
+ });
+}
 function makeOffer(g){
- const r=g.run,available=SKILLS.map((_,i)=>i).filter(i=>!r.kit.includes(i)&&!r.offer?.includes(i)&&(!(i in UNLOCKS)||data.meta.unlocked.includes(i)));
+ const r=g.run,available=distinctStock(r,SKILLS.map((_,i)=>i)).filter(i=>!r.offer?.includes(i)&&(!(i in UNLOCKS)||data.meta.unlocked.includes(i)));
  const specials=available.filter(i=>[1,2,6,16,19,20,21,23,24].includes(i));
  const fresh=available.filter(i=>data.meta.unlocked.includes(i));
  const picks=groupDeal(g,available,[fresh.length&&dice(g)<.4?fresh:specials.length?specials:null,null,null]);
@@ -900,9 +938,11 @@ function towerAction(action,v){
  if(!EVENTS[phase])return;
  let msg='';
  if(action==='refresh'&&phase==='shop'&&r.refresh&&r.coins>=8){
-  r.coins-=8;r.refresh=0;r.offer=makeOffer(G);save();render();tone(640);return;
+  const nextBatch=makeOffer(G);
+  if(!nextBatch.length){toast('暂时没有其他招式，未扣铜钱');return}
+  r.coins-=8;r.refresh=0;r.offer=nextBatch;save();render();tone(640);return;
  }
- if(action==='learn'&&['shop','chest'].includes(phase)&&r.offer.includes(+v)){
+ if(action==='learn'&&['shop','chest'].includes(phase)&&distinctStock(r,r.offer).includes(+v)){
   const cost=phase==='shop'?shopCost(+v):0;
   if(r.coins<cost||r.kit.includes(+v))return;
   r.coins-=cost;r.kit.push(+v);msg='习得「'+SKILLS[+v][0]+'」';
@@ -1530,6 +1570,18 @@ function tone(n,len=.16,delay=0,kind='sine'){
   o.connect(v);v.connect(audio.destination);o.start(t);o.stop(t+len+.01);
  }catch{}
 }
+let spellTimer;
+function hideCast(){clearTimeout(spellTimer);$('spellNotice').hidden=true}
+function castNotice(p,i){
+ if(!SKILLS[i])return;
+ const foe=G.net?p!==G.net.my:vsAI(G)&&p===2;
+ const who=G.net?(foe?'好友':'我方'):vsAI(G)?(foe?(tower(G)?towerName(G):'电脑'):'我方'):owner(p);
+ const box=$('spellNotice'),last=G.log[0];
+ hideCast();box.classList.toggle('foe',foe);
+ box.innerHTML=skillPic(i)+'<span><small>'+who+' · '+owner(p)+'施法</small><strong>'+SKILLS[i][0]+'</strong><span>'+desc(G,i)+'</span>'+(last?.address?'<em>'+escapeEntry(last.address)+'</em>':'')+'</span><b>×</b>';
+ box.hidden=false;box.onclick=hideCast;
+ spellTimer=setTimeout(hideCast,foe?3600:2300);
+}
 function flash(html){
  const f=$('fx');f.innerHTML=html;f.classList.remove('flash');void f.offsetWidth;f.classList.add('flash');
 }
@@ -1548,7 +1600,7 @@ function schedule(){
   if(!botTurn()||dlg.open||view!=='game')return;
   let m=planAI(G);
   if(!m||!execute(...m))execute(-1,[G.b.indexOf(0)]);
- },640);
+ },$('spellNotice').hidden?640:2350);
 }
 function recordResult(){
  if(G.recorded||G.winner===null)return;
@@ -1569,7 +1621,7 @@ function endEvent(){
  recordResult();save();render();clearTimeout(timer);
  const good=G.winner===1||!vsAI(G)&&G.winner!==0;
  (good?[392,494,587,784]:[392,330,262]).forEach((v,i)=>tone(v,.38,i*.115));
- timer=setTimeout(()=>{if(!dlg.open&&view==='game')results()},700);
+ timer=setTimeout(()=>{if(!dlg.open&&view==='game')results()},$('spellNotice').hidden?700:3200);
 }
 function remember(){
  if(isRun(G)&&!G.undos)return;
@@ -1585,7 +1637,7 @@ function execute(i,points){
  if(i>=0){
   data.stats.skills++;tone(285+i*21,.23);tone(570+i*21,.28,.09);
   if(G.effects.length)showLastPoint(true);
-  flash(skillPic(i)+'<span>'+(vsAI(G)&&p===2?'对手 · ':'')+SKILLS[i][0]+'<small>'+SKILLS[i][3]+'</small></span>');
+  castNotice(p,i);
  }else{
   tone(p===1?490:635,.095,0,'triangle');tone(940,.049,.004);
   if(p===2&&vsAI(G))showLastPoint();
@@ -1639,6 +1691,7 @@ function act(k){
  execute(sel,points);
 }
 function undo(){
+ hideCast();
  if(G.net||!undoList.length||isRun(G)&&!G.undos||G.winner!==null)return;
  clearTimeout(timer);
  const prev=undoList.pop();
@@ -1647,6 +1700,7 @@ function undo(){
  clearPick();$('fx').classList.remove('flash');render();save();tone(362);schedule();
 }
 function begin(g,prev=null){
+ hideCast();
  if(dlg.open)closeBox();
  view=tower(g)&&!['fight','result','over'].includes(g.run.phase)?'route':'game';
  visibleHand=false;
@@ -1686,6 +1740,7 @@ function topBar(){
  soundView();
 }
 function goHome(){
+ hideCast();
  stopLink();
  if(view==='hall'){if(dlg.open)closeBox();return}
  clearTimeout(timer);
@@ -1709,11 +1764,11 @@ function saveList(){
  if(!list.length)return memoryOK?'':'<p class="memoryWarn">'+note+'</p>';
  return '<section class="saveBox" aria-label="未完成的进度"><div class="row"><h3>'+icon('time')+'游戏进度</h3><small>'+note+'</small></div><div class="saveScroll">'+
  list.map(({g})=>'<div class="saveSlot"><div class="saveName">'+icon(MODES[g.mode][2])+'<strong>'+MODES[g.mode][0]+'</strong><small>'+savedInfo(g)+'</small></div>'+
- '<div class="saveButtons"><button class="primary" data-resume="'+g.mode+'">继续'+(tower(g)?'爬塔':legacy(g)?'闯关':'对局')+'</button><button class="soft" data-reset="'+g.mode+'">重新开始</button></div></div>').join('')+'</div></section>';
+ '<div class="saveButtons"><button class="primary" data-resume="'+g.mode+'">继续'+(tower(g)?'爬塔':legacy(g)?'闯关':'对局')+'</button><button class="soft" data-reset="'+g.mode+'">重新开始</button><button class="dropSave" data-drop="'+g.mode+'" aria-label="删除'+MODES[g.mode][0]+'进度">删除</button></div></div>').join('')+'</div></section>';
 }
 
 function hallView(){
- const major=[5,8,7],minor=[1,2,3,4,6,0];
+ const major=[5,8,7],minor=[1,2,6,0];
  const list=saveList();$('hall').classList.toggle('hasSaves',!!list);
  $('hall').innerHTML='<div class="mast"><div class="bigTitle"><h2>技能五子棋</h2><i class="seal">不讲<br>武德</i></div></div>'+
  list+roomListing()+'<div class="modes">'+major.map(m=>{
@@ -1734,7 +1789,7 @@ function showSetup(){
  if(m===5||m===8)body='<p>双方各抽 5 张暗牌，首手前可换一批。每行动 5 次再抽 1 张，出牌算一手。'+(m===5?'换人时自动藏牌，请交给对方再点开。':'你执黑先手，电脑的手牌保密。')+'</p><div class="summary">'+icon('cards')+' 每方起手各有一招「策反大师」或「影分身」，第 4 次行动起解禁。</div>';
  if(m===7)body='<p>开局随机 4 招，带着它们一路闯过九层。每战恢复全部招式，击败天元棋圣即可登顶。</p><div class="summary">新旅程 · '+data.meta.max+' 条命 · 12 铜钱<br>对手明牌，输了扣一条命，保留招式重试。<br>战斗赚经验，到局外商店解锁新招与生命。</div>';
  if([2,4,8].includes(m))body+='<h3>人机难度</h3><div id="levels">'+LEVELS.map((n,j)=>'<button data-level="'+j+'" class="'+(difficulty===j?'picked':'')+'">'+n+'</button>').join('')+'</div>';
- if(supportsPool(m))body+='<h3>新局技能池</h3><div id="pools"><button data-pool="1" class="'+(limited?'picked':'')+'">双方各随机 5 招</button><button data-pool="0" class="'+(!limited?'picked':'')+'">全部招式</button></div><p>本模式不补牌。持续抽牌请选「'+(m===4?'人机抽卡':'双人抽卡')+'」。</p>';
+ if(supportsPool(m))body+='<h3>新局技能池</h3><div id="pools"><button data-pool="1" class="'+(limited?'picked':'')+'">双方各随机 5 招</button><button data-pool="0" class="'+(!limited?'picked':'')+'">全部招式</button></div><p>本模式不补牌。持续抽牌请选「'+(m===4?'技能人机':'技能竞技')+'」。</p>';
  if(exists)body+='<p class="flavor">已保存 · '+savedInfo(slot)+'</p>';
  openBox('mode',MODES[m][0],body+'<div class="dialogActions">'+(exists?'<button data-do="continue" class="primary">继续'+(m===7?'爬塔':m===0?'闯关':'对局')+'</button>':'')+'<button class="'+(exists?'':'primary')+'" data-do="new">'+(exists?'重新开始':m===7?'开始新旅程':m===0?'全新闯关':'开始新局')+'</button></div>');
 }
@@ -1800,9 +1855,13 @@ function routeChoices(r){
  }).join('')+'<small>'+(pre?'每战恢复所有招式。输棋扣一条命，可原地再战。':'本层只能走一条路。')+'</small>';
 }
 function eventView(r){
+ if(r.phase==='shop'||r.phase==='chest'){
+  const clean=distinctStock(r,r.offer);
+  if(clean.length!==r.offer?.length)r.offer=makeOffer(G);
+ }
  const shop=r.phase==='shop',rest=r.phase==='rest',learn=shop||r.phase==='chest';
  return '<div class="row"><h3>'+icon(EVENTS[r.phase][2])+EVENTS[r.phase][0]+'</h3>'+(shop?'<button class="soft" data-act="refresh" '+(!r.refresh||r.coins<8?'disabled':'')+'>'+icon('dice')+(r.refresh?'刷新 · 8 铜钱':'已刷新')+'</button>':'')+'</div>'+
- '<p>'+(learn?(shop?'选购一招，或留下铜钱继续登塔。':'任选一招带走，也可将宝箱折成铜钱。'):'选一项带走，宝物在本次登塔中持续生效。')+'</p><div class="stack">'+
+ '<p>'+(learn&&!r.offer.length?'本次可用的新招式已领完，可直接离开。':learn?(shop?'选购一招，或留下铜钱继续登塔。':'任选一招带走，也可将宝箱折成铜钱。'):'选一项带走，宝物在本次登塔中持续生效。')+'</p><div class="stack">'+
  (learn?r.offer.map(i=>{
   const fee=shop?shopCost(i):0;
   return '<button class="opt line" data-act="learn" data-val="'+i+'" '+(r.coins<fee?'disabled':'')+'>'+skillPic(i)+'<span><strong>'+SKILLS[i][0]+' · '+priceOf(G,i)+' 能量</strong><small>'+desc(G,i)+'</small></span><b>'+(shop?coins(fee):'习得')+'</b></button>';
@@ -1834,7 +1893,7 @@ function towerResult(){
  const r=G.run,over=r.phase==='over',win=G.winner===1,clear=r.wins===5;
  const title=clear?'登顶成功！':!r.hp?'本次旅程结束':win?'击败了'+towerName(G):G.winner===0?'平局，再来一盘':'惜败，失去一条命';
  const msg=over?'本次共赢下 '+r.wins+' 战，获得 '+r.xp+' 经验。解锁与经验会保留。':win?'带着全部招式，继续前往第 '+(r.floor+2)+' 层。':'招式和宝物全部保留。重试时额外获得 '+Math.min(2,r.attempt)+' 点初始能量。';
- openBox('result',title,'<div class="line resultInfo">'+hpView(G)+'<span>+'+G.gained.xp+' 经验'+(G.gained.coins?'　+'+G.gained.coins+' 铜钱':'')+(G.healed?'　+1 条命':'')+'</span></div><p class="flavor">'+msg+'</p><p>'+titleOf(G)+' · 共 '+G.log.length+' 手 · 我方施法 '+G.ps[1].casts+' 次</p>'+
+ openBox('result',title,'<div class="line resultInfo">'+hpView(G)+'<span>+'+G.gained.xp+' 经验'+(G.gained.coins?'　+'+G.gained.coins+' 铜钱':'')+(G.healed?'　+1 条命':'')+'</span></div>'+(G.cashout?'<p class="summary">通关结余 '+G.cashout.coins+' 铜钱，折合 '+G.cashout.xp+' 经验（已计入）</p>':'')+'<p class="flavor">'+msg+'</p><p>'+titleOf(G)+' · 共 '+G.log.length+' 手 · 我方施法 '+G.ps[1].casts+' 次</p>'+
  '<div class="dialogActions">'+(over?'<button data-do="shop">局外商店</button><button class="primary" data-do="fresh">重新爬塔</button>':'<button data-do="close">查看棋盘</button><button class="primary" data-do="'+(win?'advance':'retry')+'">'+(win?'继续登塔':'再战本层')+'</button>')+'</div><button class="minor" data-do="mode">返回大厅</button>');
 }
 
@@ -1874,15 +1933,15 @@ function showHelp(){
  const m=game?G.mode:8;
  const intro='<p>黑方先手。横、竖或斜线连成至少五子获胜，无禁手。棋盘填满无人获胜即为平局。</p>';
  const section=(h,p)=>'<h3>'+h+'</h3><p>'+p+'</p>';
- const dark=section('双人抽卡 · 人机抽卡','各自随机抽 5 张牌，首手前可换一批。用完弃掉，每行动 5 次补 1 张。双方起手各有一张强牌，自己的第 4 次行动起才能使用。双方手牌保密，已出过的招式可在战报中查看。同屏时请在换人后再查看手牌。');
+ const dark=section('技能竞技 · 技能人机','各自随机抽 5 张牌，首手前可换一批。用完弃掉，每行动 5 次补 1 张。双方起手各有一张强牌，自己的第 4 次行动起才能使用。双方手牌保密，已出过的招式可在战报中查看。同屏时请在换人后再查看手牌。');
  const climb=section('奇妙爬塔','共九层，赢下五战即可登顶。起手随机 4 招，第一战前可换一批。每招每战限用一次，临时借来的招式只在当局有效。复制时若已持有该招，改抽一张基础牌。对手的招式全部公开，用完不补。')+
  '<p>观众救场 · 每行动 12 次，回复 2 点能量，从「策反大师」「影分身」「拆东补西」中随机借一招。若三招都在手里，就只回能量。</p><p>输棋扣一条命，平局不扣命。可原地再战，初始能量每次增加 1 点，最多加 2 点。每战能悔棋一次。获胜得经验，正常落败且已行动至少 5 手也得 5 经验，认输无奖励。</p>'+
- '<p>每层选一条路。宝箱和商店随机给出三招，可选一招或跳过。铜钱只供本次登塔使用。经验可在局外商店解锁新招和初始生命，累计每 100 经验升一级。</p>';
+ '<p>登顶后每 5 枚剩余铜钱折合 1 点局外经验。每层选一条路。宝箱和商店随机给出三招，可选一招或跳过。铜钱只供本次登塔使用。经验可在局外商店解锁新招和初始生命，累计每 100 经验升一级。</p>';
  const old=['每局随机抽 4 张，起手可重抽一次，每行动 4 次补一张。三条命连闯五关，胜利选宝物，失败保留宝物再战。每局可悔棋一次。','两人同屏对弈，轮流落子。','你执黑先手，可以在开局时选择电脑难度。','两人同屏轮流行动，每招限用一次。','你执黑先手，双方每招限用一次。','','无限能量，不含高利贷。每次施法后，再行动 3 次才能重用。'];
  const details=game?(tower(G)?climb:duel(G)?dark:section(MODES[m][0],old[m]+(supportsPool(m)?(G.limited?'双方各随机获得 5 招，不补牌。':'双方均可使用全部招式。'):''))):dark+climb;
  const index=g=>'<details><summary>'+MODES[g.mode][0]+' · 技能图鉴 · '+(tower(g)?SKILLS.length:g.mode===6?12:13)+' 招</summary><div class="stack">'+SKILLS.map((_,i)=>(!tower(g)&&i>=13||g.mode===6&&i===9)?'':skillRow(i,g,true)).join('')+'</div></details>';
  openBox('help','玩法说明',intro+details+(!game||!plain(G)?section('落子与施法','一回合可落一子或施放一招。点击技能，按提示在棋盘选点，再点技能或按 Esc 取消。青色圈代表受保护，方形路障不可落子。若同时连五，施法方获胜。')+(m===6?'':'<p>闪电数字为能量消耗。通常初始 3 点，交接回合时接手方恢复 1 点，最多 8 点。禁言时只能普通落子。</p>')+(game?index(G):index({mode:5})+index({mode:7})):'')+
- section('好友联机','房主建房，把邀请链接或 7 位房间码发给好友。联机局不允许悔棋。两人同意再战后自动换先手。返回大厅会断开连接，先由房主重连房间，好友再用原设备重连。')+section('进度与操作','点顶部「返回大厅」保存离开。大厅列出未完成的进度，可直接继续或重新开始。九种玩法各有一个存档。键盘方向键移动，回车落子。结算后不能悔棋。换设备可用「存档与同步」迁移进度。')+'<hr><small>技能五子棋 · 不讲武德　V5.1　松月棋社</small>');
+ section('好友联机','房主建房，把邀请链接或 7 位房间码发给好友。联机局不允许悔棋。两人同意再战后自动换先手。返回大厅会断开连接，先由房主重连房间，好友再用原设备重连。')+section('进度与操作','点顶部「返回大厅」保存离开。大厅列出未完成的进度，可直接继续或重新开始。七种玩法各有一个存档。键盘方向键移动，回车落子。结算后不能悔棋。换设备可用「存档与同步」迁移进度。')+'<hr><small>技能五子棋 · 不讲武德　V5.2　松月棋社</small>');
 }
 function showEnemy(){
  if(tower(G)&&G.run.foe)return foeInfo(G.run.foe,G.run.enemy,true);
@@ -1902,16 +1961,16 @@ const goodRoom=g=>usable(g)&&g.net&&goodCode(g.net.code)&&goodToken(g.net.id)&&A
 const connected=()=>!!(link?.live&&link.conn?.open);
 const waiting=g=>!!g.net&&(!connected()||g.net.my!==g.turn);
 const publicRoll=g=>g.net?{seed:(g.net.roll+Math.imul(g.net.moves.length+1,2654435761))>>>0}:g;
-const roomModeName=m=>({1:'经典双人',3:'技能竞技',5:'双人抽卡',6:'神仙打架'})[m];
+const roomModeName=m=>({1:'经典双人',3:'旧版双人',5:'技能竞技',6:'神仙打架'})[m];
 const roomSubtitle=(m,n)=>roomModeName(m)+(ISGO?' · '+n+' 路 · 提 '+goal({n})+' 子':' · 15 路');
 function roomListing(){
  const g=data.room;
  return '<section class="onlineStrip"><button data-do="online" class="playNet">'+icon('globe')+' 好友联机 '+icon('arrow')+'</button>'+
- (goodRoom(g)?'<button class="roomResume" data-do="reconnect">'+icon('restart')+' '+(g.winner===null?'继续联机':'重返房间')+' · '+g.net.code+'</button>':'<small>创建房间，邀请好友在线对弈</small>')+'</section>';
+ (goodRoom(g)?'<button class="roomResume" data-do="reconnect">'+icon('restart')+' '+(g.winner===null?'继续联机':'重返房间')+' · '+g.net.code+'</button><button class="dropRoom" data-drop-room="1">删除房间</button>':'<small>创建房间，邀请好友在线对弈</small>')+'</section>';
 }
 function netMenu(prefill=''){
  const config='<p>房主选玩法，将房间码或邀请链接发给好友。双方各用一台设备，首局房主执黑。</p>'+
- '<div class="netChoices">'+[5,1,3,6].map(m=>'<button class="'+(m===roomMode?'picked':'')+'" data-netmode="'+m+'">'+roomModeName(m)+'</button>').join('')+'</div>'+
+ '<div class="netChoices">'+[5,1,6].map(m=>'<button class="'+(m===roomMode?'picked':'')+'" data-netmode="'+m+'">'+roomModeName(m)+'</button>').join('')+'</div>'+
  (ISGO?'<div id="sizes">'+[9,13].map(n=>'<button data-netsize="'+n+'" class="'+(roomSize===n?'picked':'')+'">'+(n===9?'简单':'普通')+' · '+n+' 路<small>先提 '+goal({n})+' 子</small></button>').join('')+'</div>':'')+
  '<button data-do="host" class="primary netWide">创建房间</button><hr>'+
  '<div class="joinRow"><input id="roomInput" maxlength="7" autocorrect="off" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="输入 7 位房间码" aria-label="房间码" value="'+(goodCode(prefill)?prefill:'')+'"><button class="soft" data-do="join">加入房间</button></div><p id="netNote" role="status"></p>'+
@@ -2096,7 +2155,7 @@ function netReceive(ctx,m){
   if(m.count<=G.net.moves.length)return;
   if(m.count!==G.net.moves.length+1||!remoteMove(G,m.e))return linkError('收到不合法的棋步，已停止同步。');
   clearPick();tone(630,.12);
-  if(m.e.i>=0){data.stats.skills++;flash(skillPic(m.e.i)+'对手 · '+SKILLS[m.e.i][0])}
+  if(m.e.i>=0){data.stats.skills++;castNotice(3-G.net.my,m.e.i)}
   if(G.effects.length)showLastPoint(true);
   if(G.winner!==null){if(dlg.open)closeBox();endEvent()}else{render();save()}
  }else if(m.t==='again'&&G.winner!==null){
@@ -2121,6 +2180,10 @@ function netResults(){
  openBox('result',v,(ISGO?huntSummary(G):'')+'<p>第 '+z.round+' 局 · 共 '+G.log.length+' 手 · 下一局交换先后手。</p><div class="dialogActions"><button data-do="close">查看棋盘</button><button data-do="again" class="primary" '+(link?.ready?'disabled':'')+'>'+(link?.ready?'等待好友':link?.other?'接受再战':'再来一局')+'</button></div>');
 }
 function roomButton(d){
+ if('dropRoom' in d){
+  if(view==='hall'&&data.room&&!link)confirmBox('删除最近房间？','这会清除本机重连记录，好友也将无法和你续上这局。其他进度不会变化。','确认删除',()=>{delete data.room;save();render();toast('已删除房间进度')},true);
+  return true;
+ }
  if('netmode' in d){roomMode=+d.netmode;netMenu($('roomInput')?.value.toUpperCase());return true}
  if('netsize' in d){roomSize=+d.netsize;netMenu($('roomInput')?.value.toUpperCase());return true}
  return false;
@@ -2232,6 +2295,15 @@ document.addEventListener('click',e=>{
  let d=el.dataset;if(roomButton(d))return;
  if('do' in d)commands[d.do]?.();
  else if('mode' in d)setup(+d.mode);
+ else if('drop' in d){
+  const k=Number(d.drop),g=data.slots[k]?.g;
+  if(!g||view!=='hall')return;
+  confirmBox('删除此进度？','删除「'+MODES[g.mode][0]+'」的这份存档（'+savedInfo(g)+'）。经验、解锁、战绩和其他棋局会保留。已登录时删除也会同步。','确认删除',()=>{
+   delete data.slots[k];
+   if(data.last===k)data.last=Number(Object.keys(data.slots)[0]??8);
+   save();render();toast('进度已删除');
+  },true);
+ }
  else if('reset' in d){
   const slot=data.slots[+d.reset]?.g;
   if(ongoing(slot))startNew(slot.mode,slot.level,slot.limited)

@@ -35,9 +35,9 @@ el.addEventListener('close',()=>{if($('cCode'))$('cCode').value='';if($('cLogin'
 function summary(games){
  return C.keys.map((k,i)=>{
   const g=games[k];if(!g)return names[i]+' · 暂无进度';
-  const t=g.slots[7]?.g?.run;
+  const t=g.slots[7]?.g?.run,slow=g.slots[17]?.g?.run;
   const last=g.slots[g.last]?.g;
-  return names[i]+' · '+Object.keys(g.slots).length+' 个存档 · '+(g.meta.xp||0)+' 经验'+(t?.floor!=null?' · 爬塔第 '+(1+t.floor)+' 层':'')+(last?.log?.length?' · 最近 '+last.log.length+' 手':'');
+  return names[i]+' · '+Object.keys(g.slots).length+' 个存档 · '+(g.meta.xp||0)+' 经验'+(t?.floor!=null?' · 爬塔第 '+(1+t.floor)+' 层':'')+(slow?.floor!=null?' · 非加速爬塔第 '+(1+slow.floor)+' 层':'')+(last?.log?.length?' · 最近 '+last.log.length+' 手':'');
  }).join('\n');
 }
 function status(){

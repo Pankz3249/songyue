@@ -2,28 +2,30 @@
 (function(){
  'use strict';
  const landing=!!document.querySelector('main .grid a[href="./go.html"]');
- const pref='songyue.music.1';
+ const pref='songyue.music.2';
+ const playlist=[['烟花巷','Yanhuaxiang.mp3'],['松间月','Song-Jian-Yue.mp3']];
  const $=id=>document.getElementById(id);
  let parentHub;
  try{if(window.parent!==window&&window.parent.location.origin===location.origin)parentHub=window.parent.songyueHub}catch{}
  function makePlayer(){
-  let settings={enabled:true,volume:36},activated=false,failed=false,wants=false;
+  let settings={enabled:true,volume:80,track:0},activated=false,failed=false,wants=false;
   const storageKey=pref+':progress';
   try{
    const s=JSON.parse(localStorage.getItem(pref));
    if(typeof s?.enabled==='boolean')settings.enabled=s.enabled;
+   if(s?.track===1)settings.track=1;
    if(Number.isFinite(s?.volume))settings.volume=Math.max(1,Math.min(100,s.volume));
   }catch{}
   const track=new Audio();
   track.preload='metadata';track.loop=true;
-  track.src='./Song-Jian-Yue.mp3';
+  track.src='./'+playlist[settings.track][1];
   const watchers=new Set();
   function update(){
    const data={...settings,playing:!track.paused&&!track.ended,failed,wants};
    for(const fn of watchers)fn(data);
   }
   function keep(){try{localStorage.setItem(pref,JSON.stringify(settings))}catch{}}
-  function bookmark(){try{if(track.currentTime>0)sessionStorage.setItem(storageKey,String(track.currentTime))}catch{}}
+  function bookmark(){try{if(track.currentTime>0)sessionStorage.setItem(storageKey+settings.track,String(track.currentTime))}catch{}}
   function volume(value){
    settings.volume=Math.max(1,Math.min(100,Number(value)||1));
    try{track.volume=settings.volume/100}catch{}
@@ -43,7 +45,7 @@
   }
   function pause(){wants=false;bookmark();track.pause();update()}
   track.addEventListener('loadedmetadata',()=>{
-   try{const pos=Number(sessionStorage.getItem(storageKey));if(pos>0&&pos<track.duration-0.02)track.currentTime=pos}catch{}
+   try{const pos=Number(sessionStorage.getItem(storageKey+settings.track));if(pos>0&&pos<track.duration-0.02)track.currentTime=pos}catch{}
   },{once:true});
   track.addEventListener('playing',()=>{wants=false;failed=false;update()});
   track.addEventListener('pause',()=>{wants=false;update()});
@@ -53,6 +55,14 @@
   window.addEventListener('pagehide',pause);
   window.addEventListener('pageshow',()=>start());
   return {
+   select(n){
+    activated=true;
+    if(n!==settings.track){
+     pause();settings.track=n;track.src='./'+playlist[n][1];track.load();
+     try{track.volume=settings.volume/100}catch{}
+    }
+    settings.enabled=true;keep();start(true);update();
+   },
    toggle(){
     activated=true;
     if(wants||!track.paused){settings.enabled=false;pause()}
@@ -67,15 +77,17 @@
  const btn=$('musicSwitch'),slider=$('musicVolume'),panel=$('musicSettings'),more=$('musicMore');
  const renderMusic=s=>{
   const on=!s.failed&&(s.playing||s.wants);
+  const title=playlist[s.track][0];
+  for(let i=0;i<2;i++)$('song'+i).setAttribute('aria-pressed',String(s.track===i));
   const action=s.failed?'重新加载音乐':on?'暂停音乐':'播放音乐';
   btn.classList.toggle('on',on);
   btn.classList.toggle('unavailable',s.failed);
-  btn.title=action+' · 松间月';
+  btn.title=action+' · '+title;
   btn.setAttribute('aria-label',btn.title);
   btn.setAttribute('aria-pressed',String(on));
-  $('musicState').textContent=s.failed?'音乐未加载，请检查 MP3 文件':on?'松间月 · 播放中':'松间月 · 已暂停';
+  $('musicState').textContent=s.failed?'音乐未加载，请检查 MP3 文件':title+(on?' · 播放中':' · 已暂停');
   slider.value=String(s.volume);$('musicReading').textContent=s.volume+'%';
-  if($('musicLabel'))$('musicLabel').textContent=s.failed?'重新加载':on?'松间月':'播放音乐';
+  if($('musicLabel'))$('musicLabel').textContent=s.failed?'重新加载':on?title:'播放音乐';
  };
  const detach=player.subscribe(renderMusic);
  if(parentHub){window.songyueDetach=detach;window.addEventListener('pagehide',detach,{once:true})}
@@ -84,6 +96,7 @@
   more.setAttribute('aria-expanded',String(visible));
  }
  btn.addEventListener('click',player.toggle);
+ for(let i=0;i<2;i++)$('song'+i).addEventListener('click',()=>player.select(i));
  more.addEventListener('click',()=>expand(panel.hidden));
  slider.addEventListener('input',()=>{player.volume(slider.value);player.wake()});
  document.addEventListener('click',ev=>{
