@@ -1,13 +1,31 @@
 # 松月棋社
 
-技能五子棋与技能围棋各有七种本地玩法，并支持两人好友联机。棋盘、插画、音效和本地对战逻辑都在页面内。
+技能五子棋与技能围棋各有七种本地玩法，并支持两人好友联机。棋盘、插画、配乐与本地对战所需的脚本均随包提供，无需构建。
 
 完整规则、技能清单与数值详见 [双棋设计手册](Songyue-Design.html)。更新时请保留自己的 config.js 中的云端服务地址，并先导出备份。
+
+## 3.1 · 《烟花巷》音频修订
+
+调整了开场和曲中的烟花声，减弱突出的爆响，保留原有街市氛围、旋律、曲长和音量设置。另一首《松间月》照旧。
+
+已有第三版的站点可以只替换同名的 `Yanhuaxiang.mp3`。为了让浏览器立即请求新版配乐，建议同时更新 `music.js`、`index.html`、`go.html`、`gomoku.html`。无需改动自己的 `config.js`、云端服务或存档，也无需清除站点数据。
+
+## 第三版 · 手机操作
+
+- 轻点交叉点会出现半透明棋子、红色准星和坐标。再点同一个交叉点才落子，无需快速双击。点其他可用交叉点改选，点棋盘下方「取消预览」清除。
+- 手指和触控笔都适用。多步技能每一步都需要点两次，整招选完才消耗能量。围棋未选技能时，轻点已有棋子仍可直接查气。鼠标单击落子，方向键和回车也能操作。
+- 预览只显示在这台设备上。未确认的点不会记入棋谱、发送给好友或写入存档。离开棋局、切到后台或切换方向时会清除预览。
+- 手机使用较小的插画，棋盘开局才绘制。网页支持后台计算时，电脑会在后台选点。直接打开本地文件或后台计算不可用时，游戏自动沿用原来的计算方式。
+- 首页进入游戏时可以点「返回选棋」。等待超过约 3.5 秒会出现「直接打开游戏」，可单独进入对应大厅。
+
+## 从第二版升级
+
+沿用原来的站点地址和浏览器，更新前可在「存档与同步」导出备份。用新版本的文件更新原发布目录，务必上传整个 `assets/` 文件夹和 `board-v3.css`。如果已经配置了云同步，请保留自己的 `config.js` 和已部署的服务配置，包内默认地址为空。更新后重新打开站点，无需清除网站数据。联机双方建议同时刷新页面。
 
 ## 上传到 GitHub Pages
 
 1. 解压文件。打开一个新仓库，或使用已有仓库中专门给游戏准备的位置。若原来已有同名首页，请先备份。
-2. 在仓库的 main 分支选择 **Add file → Upload files**。上传解压后的文件，让 index.html、gomoku.html、go.html、music.js、Song-Jian-Yue.mp3、Yanhuaxiang.mp3、Songyue-Design.html、cloud.js、cloud-core.js、config.js 和 cloud.css 位于同一目录。一起保留 .nojekyll、说明文档和 sync 目录即可，不用上传压缩包本身。提交更改。
+2. 在仓库的 main 分支选择 **Add file → Upload files**。上传解压后的文件，让 assets 目录、board-v3.css、index.html、gomoku.html、go.html、music.js、Song-Jian-Yue.mp3、Yanhuaxiang.mp3、Songyue-Design.html、cloud.js、cloud-core.js、config.js 和 cloud.css 位于同一目录。一起保留 .nojekyll、说明文档和 sync 目录即可，不用上传压缩包本身。提交更改。
 3. 打开 **Settings → Pages**，将 **Source** 设为 **Deploy from a branch**，选择 **main** 和 **/ (root)**，点 **Save**。
 4. 等待部署完成，在 Pages 设置页点 **Visit site**。项目站点通常为 https://用户名.github.io/仓库名/ 。如果上传到发布目录里的子文件夹，访问时再加上子文件夹名和斜杠。
 5. 用两台设备打开同一个 HTTPS 站点，先在首页选同一款游戏，再测试创建房间和加入。好友联机和本机游玩无需配置存档服务。
@@ -19,7 +37,7 @@
 - 首次点选棋种时开始循环播放默认曲目《烟花巷》，音符旁的箭头可切换《松间月》。也可以在首页点「播放音乐」，或直接进入游戏后点右上角的音符。
 - 点音符可暂停或继续，旁边的下拉箭头可以调节音量。默认音量为 80%。喇叭按钮单独控制落子和技能音效。
 - 同一浏览器会记住音乐开关和音量。切到后台时暂停，回来时按原状态恢复。部分浏览器需要再轻点一下页面才能继续播放。
-- 通过 GitHub Pages 首页切换棋种时，两款游戏共用播放器。直接打开单独的 HTML 文件也能玩，请保留旁边的 music.js、Song-Jian-Yue.mp3、Yanhuaxiang.mp3、Songyue-Design.html、cloud.js、cloud-core.js、config.js 和 cloud.css。
+- 通过 GitHub Pages 首页切换棋种时，两款游戏共用播放器。直接打开单独的 HTML 文件也能玩，请保留旁边的 assets 目录、board-v3.css、music.js、Song-Jian-Yue.mp3、Yanhuaxiang.mp3、Songyue-Design.html、cloud.js、cloud-core.js、config.js 和 cloud.css。
 - 在原网址更新时，请一起更新 HTML、CSS、音乐和脚本。游戏继续沿用原存档，不需要清除网站数据。
 
 ## 进入游戏

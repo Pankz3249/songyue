@@ -3,7 +3,7 @@
  'use strict';
  const landing=!!document.querySelector('main .grid a[href="./go.html"]');
  const pref='songyue.music.2';
- const playlist=[['烟花巷','Yanhuaxiang.mp3'],['松间月','Song-Jian-Yue.mp3']];
+ const playlist=[['烟花巷','Yanhuaxiang.mp3'+(/^https?:$/.test(location.protocol)?'?v=3.1':'')],['松间月','Song-Jian-Yue.mp3']];
  const $=id=>document.getElementById(id);
  let parentHub;
  try{if(window.parent!==window&&window.parent.location.origin===location.origin)parentHub=window.parent.songyueHub}catch{}
@@ -17,7 +17,7 @@
    if(Number.isFinite(s?.volume))settings.volume=Math.max(1,Math.min(100,s.volume));
   }catch{}
   const track=new Audio();
-  track.preload='metadata';track.loop=true;
+  track.preload='none';track.loop=true;
   track.src='./'+playlist[settings.track][1];
   const watchers=new Set();
   function update(){
@@ -117,27 +117,50 @@
   $('home').onclick=()=>{if(document.body.dataset.view==='hall')parentHub.home();else exit()};
  }
  if(!landing||!/^https?:$/.test(location.protocol))return;
- const main=document.querySelector('main'),title=document.title;
- let frame=null;
+ const main=document.querySelector('main'),title=document.title,cover=$('switchPage'),direct=$('directPage');
+ let frame=null,timeout=0;
+ function retire(){
+  clearTimeout(timeout);
+  if(!frame)return;
+  try{frame.contentWindow.songyueDetach?.();frame.contentWindow.songCloudDetach?.();frame.contentWindow.songGame?.detach?.()}catch{}
+  frame.remove();frame=null;
+ }
+ function ready(child){
+  if(!frame||child!==frame.contentWindow)return;
+  clearTimeout(timeout);
+  frame.style.visibility='visible';
+  cover.hidden=true;
+  frame.focus({preventScroll:true});
+ }
  function draw(){
   const kind=location.hash.slice(1);
-  if(frame){
-   try{frame.contentWindow.songyueDetach?.();frame.contentWindow.songCloudDetach?.();frame.contentWindow.stopLink?.()}catch{}
-   frame.remove();frame=null;
-  }
+  retire();
   const inGame=kind==='go'||kind==='gomoku';
-  main.hidden=inGame;document.documentElement.classList.toggle('inGame',inGame);
+  main.hidden=inGame;cover.hidden=!inGame;
+  document.documentElement.classList.toggle('inGame',inGame);
   if(!inGame){document.title=title;return}
   const caption=kind==='go'?'技能围棋':'技能五子棋';
-  frame=document.createElement('iframe');frame.id='gamePage';
-  frame.title=caption;frame.allow='autoplay; clipboard-write';frame.src='./'+kind+'.html';
-  document.title=caption+' · 松月棋社';document.body.appendChild(frame);
+  $('switchTitle').textContent=caption;
+  direct.href='./'+kind+'.html';direct.hidden=true;
+  frame=document.createElement('iframe');
+  const panel=frame;
+  frame.id='gamePage';frame.style.visibility='hidden';
+  frame.title=caption;frame.allow='autoplay; clipboard-write';frame.src=direct.href;
+  frame.addEventListener('load',()=>{
+   if(frame!==panel||cover.hidden)return;
+   try{if(panel.contentWindow.songGame)return ready(panel.contentWindow)}catch{}
+   direct.hidden=false;
+  });
+  document.title=caption+' · 松月棋社';
+  timeout=setTimeout(()=>{direct.hidden=false},3500);
+  document.body.appendChild(frame);
  }
- window.songyueHub={player,home(){
+ function home(){
   if(history.state?.songyue){history.back();return}
-  history.replaceState(null,'',location.pathname+location.search);
-  draw();
- }};
+  history.replaceState(null,'',location.pathname+location.search);draw();
+ }
+ window.songyueHub={player,home,ready};
+ $('stopSwitch').onclick=home;
  for(const a of main.querySelectorAll('.grid a'))a.addEventListener('click',e=>{
   if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
   e.preventDefault();
@@ -146,4 +169,15 @@
  });
  window.addEventListener('popstate',draw);
  draw();
+ // On a fast, unmetered connection fetch only shared lobby resources in idle time.
+ function warmLobby(){
+  const conn=navigator.connection;
+  if(frame||document.hidden||conn?.saveData||conn?.type==='cellular'||conn?.effectiveType&&conn.effectiveType!=='4g')return;
+  for(const path of ['board-v3.css','assets/faces'+(matchMedia('(max-width:900px),(pointer:coarse) and (max-width:1200px)').matches?'-s':'')+'.webp']){
+   const hint=document.createElement('link');hint.rel='prefetch';hint.href='./'+path;
+   hint.as=path.endsWith('css')?'style':'image';
+   document.head.appendChild(hint);
+  }
+ }
+ if(window.requestIdleCallback)requestIdleCallback(warmLobby,{timeout:2000});else setTimeout(warmLobby,1200);
 })();

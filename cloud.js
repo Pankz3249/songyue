@@ -1,5 +1,44 @@
 (function(){
 'use strict';
+// Older embedded webviews may implement the element without showModal().
+function supportDialog(d){
+ if(!d||typeof d.showModal==='function')return;
+ const layer=document.createElement('div');
+ layer.className='modalShade';layer.hidden=true;
+ document.body.appendChild(layer);
+ d.classList.add('basicDialog');
+ d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
+ let previous,overflow;
+ if(!('open' in d))Object.defineProperty(d,'open',{get(){return this.hasAttribute('open')}});
+ d.showModal=function(){
+  if(d.open)return;
+  previous=document.activeElement;overflow=document.body.style.overflow;
+  document.body.style.overflow='hidden';layer.hidden=false;d.setAttribute('open','');
+  d.querySelector('button')?.focus();
+ };
+ d.close=function(){
+  if(!d.open)return;
+  d.removeAttribute('open');layer.hidden=true;document.body.style.overflow=overflow;
+  previous?.focus?.({preventScroll:true});
+  d.dispatchEvent(new Event('close'));
+ };
+ function dismiss(){
+  if(d.open&&d.dispatchEvent(new Event('cancel',{cancelable:true})))d.close();
+ }
+ layer.onclick=dismiss;
+ document.addEventListener('keydown',e=>{
+  if(!d.open)return;
+  if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();dismiss()}
+  if(e.key==='Tab'){
+   const buttons=Array.from(d.querySelectorAll('button:not(:disabled),a[href],input,textarea,[tabindex="0"]')).filter(x=>x.offsetWidth);
+   const first=buttons[0],last=buttons[buttons.length-1];
+   if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}
+   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}
+  }
+ },true);
+}
+supportDialog(document.getElementById('dialog'));
+
 const C=window.SongCore;
 if(!C)return;
 const $=id=>document.getElementById(id);
@@ -28,7 +67,7 @@ const safe=()=>!game()||game().safe();
 const refresh=()=>game()?.refresh();
 const isDirty=()=>!!p&&C.dirty(p);
 const el=document.createElement('dialog');el.id='cloudBox';el.setAttribute('aria-labelledby','cloudTitle');
-document.body.appendChild(el);
+document.body.appendChild(el);supportDialog(el);
 el.innerHTML='<div class="cHead"><h2 id="cloudTitle">云存档</h2><button id="cClose" aria-label="关闭存档面板">×</button></div><div id="cMain"></div><div id="cNote" role="status"></div>';
 $('cClose').onclick=()=>el.close();
 el.addEventListener('close',()=>{if($('cCode'))$('cCode').value='';if($('cLogin'))$('cLogin').value=''}) ;
@@ -60,7 +99,7 @@ function paint(){
  for(const b of el.querySelectorAll('#cMain [data-net]'))b.disabled=busy||stale;
 }
 function show(){
- const root=$('cMain');root.replaceChildren();
+ const root=$('cMain');root.textContent='';
  const add=(tag,txt,cl='')=>{const n=document.createElement(tag);n.textContent=txt;n.className=cl;root.append(n);return n};
  function button(txt,fn,style='',net=true){
   const b=add('button',txt,style);

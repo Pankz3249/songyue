@@ -27,3 +27,9 @@ body[data-view=hall] #hall{min-height:calc(100svh - 115px)}
 #cloudBox input::placeholder{color:#9dbab4}
 #cloudBox #cNote:not(:empty){border-top:1px solid #ceb37747;margin-top:14px;padding-top:12px;color:#ffd08a}
 @media(max-width:450px){#cloudBox{padding:15px 17px}#cloudBox h2{font-size:21px}#musicDock{gap:7px}}
+
+dialog.basicDialog:not([open]){display:none!important}
+body dialog.basicDialog[open],body #cloudBox.basicDialog[open]{display:block;position:fixed;z-index:10001;left:50%;top:50%;right:auto;bottom:auto;margin:0;transform:translate(-50%,-50%);max-height:88vh;overscroll-behavior:contain}
+.modalShade:not([hidden]){position:fixed;z-index:10000;top:0;left:0;right:0;bottom:0;background:#011113c7}
+@media(pointer:coarse),(max-width:720px){#cloudBox::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}}
+@supports not (height:100svh){#cloudBox{max-height:88vh}}
