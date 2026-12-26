@@ -517,7 +517,10 @@ function fiveEffect(e,t){
   case 22:bloom(x,y,t,rose,159);wings(x,y,t,rose);break;
   case 23:flight(e,t);chain(A,B,t,gold);frame(x,y,110,110,coral);break;
   case 24:double(A,B,t,gold,1);wings(x,y,t,gold);wings(X,Y,t,gold);break;
-  case 26:water(t);break;
+  case 26:
+   if(t<.2){halo(x,y,145,jade,.75);oval(x,y,40+t*310,40+t*310,cyan,5)}
+   else water((t-.2)/.8);
+   break;
   case 27:mountain(t,e.winner===e.p);break;
   case 29:reverse(e,t);break;
  }

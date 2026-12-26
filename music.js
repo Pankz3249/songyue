@@ -17,7 +17,7 @@
    if(data.ticket){pending.get(data.ticket)?.(data.result);pending.delete(data.ticket)}
   };
   const remote={subscribe(fn){listen=fn;return ()=>{listen=null;port.close()}}};
-  for(const op of ['wake','toggle','volume','select','remove','home'])remote[op]=arg=>port.postMessage({op,arg});
+  for(const op of ['wake','toggle','volume','seek','select','remove','home'])remote[op]=arg=>port.postMessage({op,arg});
   remote.add=files=>new Promise(resolve=>{
    const ticket=++serial;pending.set(ticket,resolve);
    port.postMessage({op:'add',arg:Array.from(files),ticket});
@@ -41,18 +41,19 @@
    if(songs.some(t=>t.id===s?.track)||typeof s?.track==='string'&&s.track.startsWith('local:'))settings.track=s.track;
   }catch{}
   const track=new Audio(),subscribers=new Set();
-  track.loop=true;track.preload='none';
+  track.loop=true;track.preload='metadata';
   let activated=false,wants=false,failed=false,current=null,objectURL='',note='',loaded=false,db=null,revision=0,nonce=0;
   const keep=()=>{try{localStorage.setItem(pref,JSON.stringify(settings))}catch{}};
   const media=window.navigator?.mediaSession;
   function update(){
-   const state={...settings,current,list:songs,note,revision,failed,wants,playing:!track.paused&&!track.ended};
+   const state={...settings,current,elapsed:track.currentTime||0,duration:Number.isFinite(track.duration)?track.duration:0,list:songs,note,revision,failed,wants,playing:!track.paused&&!track.ended};
    for(const fn of subscribers)fn(state);
   }
-  function bookmark(){
-   try{if(current&&track.currentTime>0)sessionStorage.setItem(pref+':progress'+current.id,String(track.currentTime))}catch{}
+  function seek(value){
+   if(!Number.isFinite(value)||!Number.isFinite(track.duration)||!track.duration)return;
+   track.currentTime=Math.min(track.duration,Math.max(0,value));update();
   }
-  function pause(){++nonce;wants=false;bookmark();track.pause();update()}
+  function pause(){++nonce;wants=false;track.pause();update()}
   function play(explicit=false){
    if(!current||!settings.enabled||!activated||(document.hidden&&!explicit)||wants||!track.paused)return;
    if(failed&&!explicit)return;
@@ -75,6 +76,7 @@
     current=next;settings.track=next.id;
     objectURL=next.blob?URL.createObjectURL(next.blob):'';
     track.src=objectURL||next.url;
+    track.currentTime=0;
     if(media&&window.MediaMetadata){
      try{media.metadata=new MediaMetadata({title:next.name,album:'松月棋社'})}catch{}
     }
@@ -144,20 +146,19 @@
    if(current===item)switchTo(0);
    note='已移出曲库，设备上的原文件保留。';update();
   }
-  track.addEventListener('loadedmetadata',()=>{
-   try{const pos=Number(sessionStorage.getItem(pref+':progress'+current.id));if(pos>0&&pos<track.duration-.1)track.currentTime=pos}catch{}
-  });
+  for(const event of ['loadedmetadata','durationchange','timeupdate','seeked'])track.addEventListener(event,update);
   track.addEventListener('playing',()=>{wants=false;failed=false;update()});
   track.addEventListener('pause',()=>{wants=false;update()});
   track.addEventListener('error',()=>{if(track.error){wants=false;failed=true;update()}});
   // A hidden tab can keep playing. Only unload or an explicit pause stops the player.
-  document.addEventListener('visibilitychange',()=>document.hidden?bookmark():play());
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)play()});
   function setPlaying(on){
    activated=true;settings.enabled=on;
    if(on)play(true);else pause();
    keep();update();
   }
   if(media){
+   try{media.setActionHandler('seekto',e=>seek(e.seekTime))}catch{}
    for(const action of ['play','pause','stop']){
     try{media.setActionHandler(action,()=>setPlaying(action==='play'))}catch{}
    }
@@ -174,14 +175,38 @@
    },
    select(id){note='';switchTo(id,true)},
    toggle(){setPlaying(!wants&&track.paused)},
-   wake(){activated=true;play()},volume,add,remove,subscribe(fn){subscribers.add(fn);update();return ()=>subscribers.delete(fn)}
+   wake(){activated=true;play()},volume,seek,add,remove,subscribe(fn){subscribers.add(fn);update();return ()=>subscribers.delete(fn)}
   };
  }
  const player=parentHub?.player||makePlayer();
  const btn=$('musicSwitch'),slider=$('musicVolume'),panel=$('musicSettings'),more=$('musicMore');
  const select=$('myMusic'),input=$('songFiles'),remove=$('delMusic');
- let seen=-1,chosen=null;
+ let seen=-1,chosen=null,draggingTime=false,signature='';
+ const seekBar=$('songSeek'),clock=$('songTime');
+ const time=v=>Math.floor(v/60)+':'+String(Math.floor(v%60)).padStart(2,'0');
+ function showTime(value,duration){
+  const str=time(value)+' / '+(duration?time(duration):'--:--');
+  if(clock.textContent!==str)clock.textContent=str;
+  seekBar.setAttribute('aria-valuetext',str);
+ }
+ seekBar.addEventListener('input',()=>{
+  draggingTime=true;showTime(+seekBar.value,+seekBar.max);
+ });
+ function finishSeek(){
+  if(!draggingTime)return;
+  draggingTime=false;player.seek(+seekBar.value);
+ }
+ for(const e of ['change','blur','pointercancel'])seekBar.addEventListener(e,finishSeek);
  const renderMusic=s=>{
+  if(chosen?.id!==s.current?.id)draggingTime=false;
+  if(!draggingTime){
+   seekBar.disabled=!s.duration;
+   seekBar.max=s.duration||1;seekBar.value=s.elapsed||0;
+   showTime(s.elapsed||0,s.duration);
+  }
+  const key=JSON.stringify([s.track,s.enabled,s.revision,s.volume,s.failed,s.playing,s.wants,s.note,s.current?.id]);
+  if(signature===key)return;
+  signature=key;
   const on=!s.failed&&(s.playing||s.wants);
   const title=s.current?.name||'正在读取本机曲库';
   for(let i=0;i<2;i++)$('song'+i).setAttribute('aria-pressed',String(s.track===i));
@@ -312,7 +337,7 @@
    if(op==='add'){
     const result=await player.add(arg);
     if(frame===active)port.postMessage({ticket,result});
-   }else if(['wake','toggle','volume','select','remove'].includes(op))player[op](arg);
+   }else if(['wake','toggle','volume','seek','select','remove'].includes(op))player[op](arg);
   };
   ready(event.source);
  });

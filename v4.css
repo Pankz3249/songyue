@@ -36,3 +36,28 @@
 @media(max-width:520px){
  .top #musicDesk #musicSettings{position:fixed;top:max(60px,calc(env(safe-area-inset-top) + 48px));left:50%;right:auto;transform:translateX(-50%);width:min(320px,94vw);max-height:calc(100vh - 82px);max-height:calc(100dvh - 82px - env(safe-area-inset-top))}
 }
+
+body .minorModes{grid-template-columns:repeat(3,minmax(0,1fr))}
+.trailMap{margin:12px 0;font-size:13px;line-height:1.35}
+.mapLegend{text-align:center;color:#bdc8bd;margin-bottom:10px}
+.mapLegend span{color:#ffda89}.mapLegend b{color:#83dfc2}
+.trailRow{display:flex;gap:4px;align-items:center;position:relative;margin-left:24px}
+.trailRow small{position:absolute;right:calc(100% + 6px);color:#b0bbb2;font:13px Georgia}
+.trailRow span{display:flex;flex:1;align-items:center;justify-content:center;gap:3px;padding:5px 0;background:#123334;border:1px solid #52736d;border-radius:6px;color:#d6e5d9}
+.trailRow .ico{width:15px;height:15px}
+.trailRow .visited{background:#174c44;border-color:#63c5a1;color:#a1f3d7}
+.trailRow .choiceNow{background:#513920;color:#ffe6a3;border-color:#f2c774;box-shadow:inset 0 0 8px #ffd98330}
+.trailRow .muted{opacity:.4}
+.trailMap .links{margin-left:24px;width:calc(100% - 24px);height:14px;display:block}
+@media(max-width:480px){.trailMap{font-size:12px}.trailRow .ico{width:12px}.trailRow span{gap:2px}body .minorModes button{font-size:13px;padding-inline:1px}}
+.picture.sigilArt{background-image:url(./assets/sigils.webp);background-size:800% 800%;border-color:#bf9f62}
+@media(max-width:900px),(pointer:coarse){.picture.sigilArt{background-image:url(./assets/sigils-s.webp)}}
+#musicSettings #songSeek{width:100%;margin:0;min-height:26px;accent-color:#76dfc3;touch-action:pan-y;cursor:pointer}
+#musicSettings #songTime{font-variant-numeric:tabular-nums;color:#ffe1a0}
+#actions #defend{background:#904323;color:#fff4ce;box-shadow:inset 0 0 0 1px #ffc780;border-radius:6px;padding:5px 9px;font-weight:700}
+#actions:has(#defend:not([hidden])){gap:6px;flex-wrap:wrap}
+#actions:has(#defend:not([hidden])) #status{font-size:12px}
+#actions:has(#defend:not([hidden])) #status small{display:none}
+.choice .ahead{color:#99dbc5;font-size:12px}
+#route .choice .picture{width:48px}
+@media(max-width:490px){#route .routeHeader h2{font-size:20px;letter-spacing:1px}#route .routeHeader h2 small{font-size:13px;letter-spacing:0}#route .choice .picture{width:36px}}

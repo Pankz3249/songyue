@@ -6,14 +6,14 @@ const N=15, POINTS=Array.from({length:N*N},(_,i)=>i), LINES=[[1,0],[0,1],[1,1],[
 const SKILLS=[
  ['飞沙走石',4,'移除一枚无保护敌棋，原位封锁至对手下一手结束','沙落之前，不许回来！'],
  ['策反大师',3,'标记一枚敌棋，下次轮到自己时将它策反。移走或保护可解除','对不起，我是卧底。'],
- ['影分身',4,'连放两子，第二子不能直接连成五子或更多','谁规定只能下一颗？'],
+ ['影分身',4,'选两处空位布下虚影。对方不能占用，轮到自己时两枚才成真并判胜','谁规定只能下一颗？'],
  ['乾坤大挪移',3,'任选黑白棋子移到空位，或与异色棋子交换。保护随棋移动','走位！'],
  ['此路不通',2,'封锁一个空位','此路是我开。'],
  ['你中有我',4,'交换一枚己棋与一枚敌棋','换个位置思考。'],
  ['天降正义',6,'清空 3×3 内的棋子和封锁，只保留免死金牌保护的棋子','大家都别赢了！'],
  ['禁言术',2,'禁用对手技能 3 个回合','你先别说话。'],
- ['棋盘旋转',2,'将棋盘顺时针旋转 90°','世界转起来！'],
- ['高利贷',0,'获得 4 能量，本回合继续行动，之后 3 回合停回能','先消费后还款。'],
+ ['棋盘旋转',1,'将棋盘顺时针旋转 90°','世界转起来！'],
+ ['高利贷',0,'获得 4 能量，本手继续行动，之后 3 回合停回能','先消费后还款。'],
  ['免死金牌',3,'保护一枚己棋，可反复使用。天降正义也无法清除','我有后台！'],
  ['命运骰子',3,'先落一子，再随机补一子或策反一枚无保护敌棋','命运说了算！'],
  ['大扫除',4,'移除一处封锁','文明下棋，从我做起。']
@@ -33,7 +33,7 @@ SKILLS.push(
  ['请君移步',4,'挪一枚敌棋到空位，封锁原位','麻烦您往旁边让一让。'],
  ['好事成双',8,'落两枚自带保护的棋子，第二子也能直接获胜','这才叫双保险！'],
  null, // 旧编号 25 并入 0，保留其余存档编号
- ['静如止水',4,'跳过对手下一回合，自己再行动一次。追加行动不能连成五子或更多','这一手，先静一静。'],
+ ['静如止水',4,'先落一子，跳过对方下一手，再普通落一子。追加子不能连五或长连','这一手，先静一静。'],
  ['力拔山兮',8,'有 12% 概率直接获胜。未命中耗能并结束本手，保留此牌','一把定乾坤！'],
  null, // 旧编号 28 并入 6
  ['时光倒流',5,'随机撤回最近落下的 3～5 枚在盘棋子，含双方保护棋。至少需 3 枚，能量和手牌不回退','这一段，倒回去看看。']
@@ -68,24 +68,17 @@ function duelHand(g,p,old=[]){
 
 const RUN_DESC={7:'落一子，禁用对手技能 3 个回合',8:'顺时针旋转棋盘 90°，再抽两张牌',10:'落一枚受保护的棋子，出牌后保留。天降正义也无法清除',12:'在一处封锁上落子并解除封锁'};
 const MODES=[
- ['江湖闯关','单人 · 随机技能，连闯五关','mountain'],
+ null,
  ['经典五子棋','双人 · 轮流落子，纯粹对弈','grid'],
  ['经典人机','单人 · 四档难度，磨炼棋艺','cpu'],
  ['旧版双人','旧版固定技能池','sword'],
  ['旧版人机','旧版固定技能池','flame'],
  ['技能竞技','随机技能 · 同屏暗牌','sword'],
  ['神仙打架','双人 · 无限能量，技能冷却','bolt'],
- ['奇妙爬塔','单人冒险 · 九层闯关','tower'],
+ ['奇妙爬塔','三层冒险 · 随机分岔','tower'],
  ['技能人机','四档难度 · 双方暗牌','cards']
 ];
 const LEVELS=['简单','普通','困难','棋圣'], NUM=['一','二','三','四','五'];
-const STAGES=[
- ['竹林初试','竹林小童',0,2,'对手起手 2 张技能牌。'],
- ['听泉渡口','听泉剑客',1,3,'开局有 2 处对称封锁，对手起手 3 张牌。'],
- ['烽火古台','赤焰将军',1,4,'对手开局多 2 点能量，起手 4 张牌。'],
- ['幽月迷谷','幽月仙子',2,5,'开局有 4 处对称封锁，对手起手 5 张牌。'],
- ['天元之巅','天元棋圣',3,5,'棋圣开局多 2 点能量，起手 5 张牌。']
-];
 const RELICS={
  jade:['聚灵玉','每局初始能量 +2。',13],
  scroll:['无字天书','每 3 次行动抽一张牌。',14],
@@ -99,11 +92,11 @@ const RELICS={
  phoenix:['涅槃羽','立即恢复 1 条命，最多 3 条。',15]
 };
 const supportsPool=m=>[3,4,6].includes(m);
-const legacy=g=>g.mode===0,tower=g=>g.mode===7,duel=g=>g.mode===5||g.mode===8;
-const isRun=g=>legacy(g)||tower(g), vsAI=g=>[0,2,4,7,8].includes(g.mode), plain=g=>[1,2].includes(g.mode), randomMode=g=>legacy(g)||duel(g);
+const tower=g=>g.mode===7,duel=g=>g.mode===5||g.mode===8;
+const isRun=g=>tower(g), vsAI=g=>[2,4,7,8].includes(g.mode), plain=g=>[1,2].includes(g.mode), randomMode=g=>duel(g);
 const privateGame=g=>!g.net&&!vsAI(g)&&(duel(g)||g.limited);
 const has=(g,id)=>isRun(g)&&g.run.items.includes(id);
-const desc=(g,i)=>isRun(g)&&i===1?TOWER_DESC[1]:tower(g)&&TOWER_DESC[i]||(isRun(g)||duel(g))&&RUN_DESC[i]||SKILLS[i][2];
+const desc=(g,i)=>duel(g)&&i===27?'12% 命中绝杀。对手可付 5 能量破招，未命中耗能留牌':duel(g)&&i===1?'标记敌棋，轮到自己时策反。移走、保护或 3 能量破招可解':isRun(g)&&i===1?TOWER_DESC[1]:tower(g)&&TOWER_DESC[i]||(isRun(g)||duel(g))&&RUN_DESC[i]||SKILLS[i][2];
 const priceOf=(g,i)=>i===8&&!isRun(g)?1:((tower(g)||duel(g))?BALANCE[i]:undefined)??SKILLS[i][1];
 const freshRun=()=>({step:0,hp:3,items:[],wins:0,casts:0,attempt:1});
 const makePlayer=()=>({e:3,hand:[],bag:[],cd:SKILLS.map(()=>0),used:[],ban:0,debt:0,moves:0,stones:0,casts:0});
@@ -170,10 +163,57 @@ const EVENTS={
  chest:['奇遇宝箱','免费选一招，或折成 12 铜钱','chest'],
  shop:['云游商店','随机三招，可花钱刷新一次','shop'],
  rest:['山间茶馆','回复一条命，或挑一件宝物','tea'],
- relic:['藏珍阁','从两件随机宝物中任选一件','gem']
+ relic:['藏宝阁','从两件随机宝物中任选一件','gem']
 };
 const relicPool=['jade','flame','shield','silence','gold','bell'];
-const towerName=g=>FOES[g.run.foe]?.name||'登塔路线';
+const bossNames=['松风棋客','照月仙师','天元棋圣'];
+const tier=r=>r.tier||1;
+const chapter=r=>'第 '+tier(r)+' 层 · 第 '+(r.floor+1)+' 关';
+const cleared=r=>r.phase==='over'&&r.hp>0&&tier(r)===3&&r.foe==='boss';
+const foeName=(r,key)=>key==='boss'?bossNames[tier(r)-1]:FOES[key]?.name;
+const towerName=g=>foeName(g.run,g.run.foe)||'登塔路线';
+const legalNodes=(r,i=r.floor)=>{
+ const last=r.paths[i-1]?.[r.trail?.[i-1]];
+ return last?.next||r.paths[i].map((_,j)=>j);
+};
+function buildLayer(g){
+ const r=g.run,t=tier(r);
+ const n=pick(g,[9,10,11]),ways=pick(g,[3,4,5].filter(w=>w!==r.ways));
+ const seen={},split=pick(g,[3,4,5]),junction=ways===4?1:2;
+ // At the middle pass the incoming × outgoing route counts are
+ // 1×2 + 1×1, 2×2, or 2×2 + 1×1. Links never cross.
+ const wide=ways===5?3:2,late=ways===4?2:3;
+ const flip=dice(g)<.5;
+ const gate=(j,w)=>junction===1?0:flip?Number(j>0):Number(j===w-1);
+ const rows=[],events=['chest','shop','relic','rest'];
+ const firstGift=pick(g,['relic','chest']),hard=pick(g,['fire','moon']);
+ const mid=shuffle(g,['shop',firstGift==='relic'?'chest':'relic',t===1?'mid':hard,...(n>=10?['mid']:[]),...(n===11?[pick(g,events)]:[])]);
+ const plan=[t===1?'easy':'mid',firstGift,'mid',...mid,hard,'rest','boss'];
+ for(let i=0;i<n;i++){
+  const width=i===0||i===n-1?1:i<split?wide:i===split?junction:late;
+  let key=plan[i],pool;
+  if(i===0||i===n-1)pool=[key];
+  else if(i===1)pool=[key,key==='relic'?'chest':'relic','shop'];
+  else if(i===n-2)pool=['rest','shop','chest'];
+  else if(FOES[key])pool=[key,key==='mid'?(t===1?'easy':hard):'mid',key==='moon'?'fire':'moon'];
+  else pool=[key,...shuffle(g,events.filter(e=>e!==key))];
+  // On a fork a battle can be traded for supplies, or the reverse.
+  if(i>2&&i<n-2&&width>1&&dice(g)<.62){
+   const choices=FOES[key]?events:['mid','fire','moon'];
+   pool[width-1]=pick(g,choices);
+  }
+  const keys=shuffle(g,pool.slice(0,width));
+  rows.push(keys.map((key,j)=>{
+   const grade=FOES[key]?.grade,skills=grade?enemyKit(g,key,seen[grade]):[];
+   if(grade)seen[grade]=[...(seen[grade]||[]),...skills];
+   if(key==='boss')skills.length=t;
+   const next=i===n-1?[]:i===n-2?[0]:i===0?Array.from({length:wide},(_,k)=>k):
+    i===split-1?[gate(j,wide)]:i===split?Array.from({length:late},(_,k)=>k).filter(k=>gate(k,late)===j):[j];
+   return {key,skills,next};
+  }));
+ }
+ Object.assign(r,{tier:t,ways,paths:rows,trail:[],route:[],floor:0});
+}
 function enemyKit(g,key,avoid=[]){
  if(key==='easy')return [];
  const pools={mid:[[0,4,7,10,11]],elite:[[0,1,2,6],[4,7,10,11,18]],boss:[[1,2],[0,6],[7,10,18,26]]};
@@ -184,17 +224,6 @@ function enemyKit(g,key,avoid=[]){
   return pick(g,fresh.length?fresh:pool);
  }));
 }
-function enemyPaths(g,elites){
- const seen={};
- return [['easy'],['chest','relic'],['easy','mid'],['shop','chest'],['mid',elites[0]],
-   ['rest','shop'],['mid',elites[1]],['chest','shop'],['boss']].map(pair=>pair.map(key=>{
-    const group=FOES[key]?.grade;
-    const skills=group?enemyKit(g,key,seen[group]):[];
-    if(group)seen[group]=[...(seen[group]||[]),...skills];
-    return {key,skills};
-   }));
-}
-
 function rollStarter(g,old=[]){
  return groupDeal(g,STARTERS,[[0,4,5,17],[7,10,18],[13,14,15],null],old);
 }
@@ -202,9 +231,8 @@ function initTower(g){
  const r=g.run;
  if(!r.phase){
   r.hp=r.max=data.meta.max;
-  const elites=shuffle(g,['fire','moon']);
-  Object.assign(r,{floor:0,phase:'map',xp:0,coins:12,route:[],kit:[],mulligan:1,foe:null,
-   paths:enemyPaths(g,elites)});
+  Object.assign(r,{tier:1,phase:'map',xp:0,coins:12,kit:[],mulligan:1,foe:null});
+  buildLayer(g);
   r.kit=rollStarter(g);
  }
  if(r.phase!=='fight')return;
@@ -226,21 +254,28 @@ function finishFight(g,w){
  if(success){
   r.wins++;if(g.heal&&r.hp<r.max){r.hp++;g.healed=1}
  }else if(w===2)r.hp=Math.max(0,r.hp-1);
- const payout=success?f.xp:(w===2&&g.ps[1].moves>=5&&g.log[0]?.text!=='认输'?5:0);
- g.gained={xp:payout,coins:success&&f.coins?f.coins+(g.bonus||0):0};
+ const final=success&&r.foe==='boss'&&tier(r)===3;
+ const player=g.ps[1],effort=Math.min(6,Math.floor(player.moves/2)),craft=Math.min(3,player.casts);
+ const technique=Math.min(8,Math.max(0,...POINTS.filter(k=>g.b[k]===1).flatMap(k=>LINES.map(([x,y])=>{let n=1;while(n<5&&g.b[near(k,x,y,n)]===1)n++;return (n-1)*2}))));
+ const base=success?f.xp:0;
+ const merit=g.log[0]?.text==='认输'?0:effort+craft+technique;
+ const payout=base+merit;
+ g.merit=merit;
+ g.gained={xp:payout,coins:success?f.coins+(g.bonus||0)+(r.foe==='boss'&&!final?35:0):0};
  r.coins+=g.gained.coins;
- if(success&&r.wins===5){
+ if(final){
   g.cashout={coins:r.coins,xp:Math.floor(r.coins/5)};
   g.gained.xp+=g.cashout.xp;r.coins=0;
  }
  r.xp+=g.gained.xp;
- r.phase=!r.hp||r.wins===5?'over':'result';
+ r.phase=!r.hp||final?'over':'result';
 }
 function retryBattle(g){
  if(g.run.phase!=='result'||g.winner===1)return null;
  const r=clone(g.run);r.phase='fight';r.attempt++;
  r.enemy=enemyKit({seed:Math.floor(Math.random()*4294967296)},r.foe,r.enemy);
- const node=r.paths[r.floor].find(v=>v.key===r.foe);
+ if(r.foe==='boss')r.enemy.length=tier(r);
+ const node=r.paths[r.floor][r.trail?.[r.floor]]||r.paths[r.floor].find(v=>v.key===r.foe);
  if(node)node.skills=r.enemy.slice();
  return newGame(7,0,r);
 }
@@ -261,7 +296,8 @@ function makeOffer(g){
 const shopCost=i=>[1,2,16,20,21,24].includes(i)?35:priceOf({mode:7},i)>=4?26:20;
 function enterNode(j){
  const r=G.run,node=r.paths[r.floor]?.[j];
- if(!tower(G)||r.phase!=='map'||!node)return;
+ if(!tower(G)||r.phase!=='map'||!node||!legalNodes(r).includes(j))return;
+ (r.trail??=[])[r.floor]=j;
  r.route.push(node.key);r.attempt=1;r.mulligan=0;
  r.foe=FOES[node.key]?node.key:null;r.enemy=node.skills.slice();
  r.phase=r.foe?'fight':node.key;
@@ -272,7 +308,11 @@ function enterNode(j){
 }
 function advance(){
  const r=G.run;
- r.floor++;r.phase='map';r.foe=null;r.offer=[];r.relics=[];r.enemy=[];r.attempt=1;
+ if(r.floor===r.paths.length-1){
+  if(r.foe!=='boss'||G.winner!==1||tier(r)>=3)return;
+  r.tier=tier(r)+1;buildLayer(G);
+ }else r.floor++;
+ r.phase='map';r.foe=null;r.offer=[];r.relics=[];r.enemy=[];r.attempt=1;
  begin(newGame(7,0,clone(r)));
 }
 function towerAction(action,v){
@@ -284,6 +324,12 @@ function towerAction(action,v){
  if(action==='node'&&phase==='map'){enterNode(+v);return}
  if(!EVENTS[phase])return;
  let msg='';
+ if(action==='relicRoll'&&['rest','relic'].includes(phase)&&r.coins>=8){
+  const other=shuffle(G,relicPool.filter(k=>!r.items.includes(k)&&!r.relics.includes(k)));
+  if(!other.length){toast('暂无其他宝物，未扣铜钱');return}
+  r.relics=other.concat(r.relics).slice(0,2);r.coins-=8;
+  save();render();tone(640);return;
+ }
  if(action==='refresh'&&phase==='shop'&&r.refresh&&r.coins>=8){
   const nextBatch=makeOffer(G);
   if(!nextBatch.length){toast('暂时没有其他招式，未扣铜钱');return}
@@ -313,21 +359,11 @@ function encore(g){
  a.e=Math.min(8,a.e+2);
 }
 
-function newGame(mode=0,level=1,run=freshRun(),seed=Math.floor(Math.random()*4294967296),limited=false){
+function newGame(mode=8,level=1,run=freshRun(),seed=Math.floor(Math.random()*4294967296),limited=false){
  let g={goldVersion:1,mode,level,seed,run,limited:limited&&supportsPool(mode),b:POINTS.map(()=>0),shield:POINTS.map(()=>false),turn:1,ps:[null,makePlayer(),makePlayer()],
   rerolls:0,undos:1,last:[],win:[],log:[],winner:null,reward:[],newCards:[],effects:[],lastCast:null};
  if(tower(g))initTower(g);
  else if(duel(g)){for(let p of [1,2]){g.ps[p].mulligan=1;duelHand(g,p)}}
- else if(isRun(g)){
-  const s=run.step;g.level=STAGES[s][2];g.rerolls=1+Number(has(g,'wind'));
-  if([1,3].includes(s)){
-   const options=shuffle(g,[49,68,79,84,96,99,57,66,82,93,101,102]);
-   for(let n=0;n<(s===1?1:2);n++){let i=options[n];g.b[i]=g.b[224-i]=3}
-  }
-  if(has(g,'jade'))g.ps[1].e+=2;
-  if(s===2||s===4)g.ps[2].e+=2;
-  deal(g,1,4+Number(has(g,'wind')));deal(g,2,STAGES[s][3]);
- }
  else if(g.limited){
   for(let p of [1,2])deal(g,p,5);
   for(let p of [1,2]){
@@ -346,8 +382,7 @@ function reroll(g){
   const a=g.ps[g.turn];if(!a.mulligan||a.moves||g.winner!==null)return false;
   a.mulligan--;duelHand(g,g.turn,a.hand);return true;
  }
- if(!legacy(g)||g.winner!==null||g.ps[1].moves||g.rerolls<=0)return false;
- g.rerolls--;const old=g.ps[1].hand;deal(g,1,old.length,old);return true;
+ return false;
 }
 function check(b,p){
  for(let i=0;i<225;i++)if(b[i]===p){
@@ -373,7 +408,7 @@ function steps(g,i){
  if(i===14&&!g.log)return ['按被模仿招式选点'];
  i=effectOf(g,i);
  if(i===-1)return ['空位'];
- if([8,9,26,27,29].includes(i))return [];
+ if([8,9,27,29].includes(i))return [];
  if(i===11)return ['空位'];
  if(tower(g)&&i===12)return ['空位或封锁'];
  if(i>=13)return ({16:['敌棋','空位'],17:['第一个空位','封锁位置'],23:['敌棋','空位'],24:['第一个空位','第二个空位']})[i]||['空位'];
@@ -413,9 +448,12 @@ function validTarget(g,i,k,prior=[]){
   return prior.length===1&&(v===0||v===3-g.b[prior[0]])&&!breaksQuiet(g,i,k,prior);
  }
  if(breaksQuiet(g,i,k,prior))return false;
- if(i===2){
-  if(prior.length===1&&makesFive(g.b,k,p,prior[0]))return false;
-  if(!prior.length&&(!POINTS.some(j=>j!==k&&!g.b[j]&&!makesFive(g.b,j,p,k))))return false;
+ if(i===26&&v===0&&!makesFive(g.b,k,p)&&!POINTS.some(j=>j!==k&&(!g.b[j]||g.sand===j)&&!makesFive(g.b,j,p,k)))return false;
+ if(i===2&&!prior.length){
+  // Leave an actual reply before either shadow can score.
+  let open=Number(Number.isInteger(g.sand));
+  for(const v of g.b)if(v===0&&++open>=3)break;
+  if(open<3)return false;
  }
  switch(steps(g,i)[prior.length]){
  case '己棋':return v===p;
@@ -440,7 +478,7 @@ function stoneOrder(g){
   if(x===undefined)continue;
   if(i===23){order=order.map(k=>k===x?y:k);continue}
   if(i===3||i===5){order=order.map(k=>k===x?y:k===y?x:k);continue}
-  if([0,1,4,6,9,21,26,27,29].includes(i))continue;
+  if([0,1,4,6,9,21,27,29].includes(i))continue;
   if(!isRun(g)&&!duel(g)&&[7,10,12].includes(i))continue;
   if(i!==16)order.push(x);
   if([2,16,20,24].includes(i)||i===11&&t.includes('追加'))if(y!==undefined)order.push(y);
@@ -451,7 +489,9 @@ function why(g,i){
  const p=g.turn,a=g.ps[p];
  if(g.winner!==null)return '对局已结束';
  if(tower(g)&&g.run.phase!=='fight')return '尚未开战';
+ if(g.crisis)return '请先选择破招或放弃抵抗';
  if(i===-1)return '';
+ if(quietTurn(g))return '静如止水追加手只能普通落子';
  if(!skillList(g,p).includes(i))return '手中没有这张牌';
  if(a.ban)return '本回合被禁言，只能普通落子';
  if(tower(g)&&p===2&&waitToCast(g))return '尚未到施法时机';
@@ -467,10 +507,11 @@ function why(g,i){
 }
 function targetIssue(g,i){
  const p=g.turn;
- if(i===26&&!POINTS.some(k=>(!g.b[k]||g.sand===k)&&!makesFive(g.b,k,p)))return '没有可供追加行动的非连五落点';
+
  if(quietTurn(g)&&steps(g,i).length===2){
   return POINTS.some(k=>validTarget(g,i,k)&&POINTS.some(j=>validTarget(g,i,j,[k])))?'':'没有符合追加行动规则的落点';
  }
+ if(i===2&&g.b.filter(v=>!v).length+Number(Number.isInteger(g.sand))<3)return '需要两处空位并给对方留出应手';
  if(i===29&&stoneOrder(g).length<3)return '盘上至少要有 3 枚棋子才能倒流';
  const used=[];
  for(let kind of steps(g,i)){
@@ -481,30 +522,10 @@ function targetIssue(g,i){
  return '';
 }
 const canPlay=(g,i)=>!why(g,i);
-function rewardOptions(g){
- return shuffle(g,Object.keys(RELICS).filter(key=>!has(g,key)&&(key!=='phoenix'||g.run.hp<3))).slice(0,3);
-}
 function settle(g,w){
  if(g.winner!==null)return;
  g.winner=w;
  if(tower(g)){finishFight(g,w);return}
- if(isRun(g)){
-  if(w===1){
-   g.run.wins++;
-   if(g.run.step<4)g.reward=rewardOptions(g);
-  }else if(w===2)g.run.hp=Math.max(0,g.run.hp-1);
- }
-}
-function nextStage(g,relic){
- if(tower(g))return retryBattle(g);
- if(!legacy(g)||g.winner===null||!g.run.hp||g.run.wins>=5)return null;
- const r=clone(g.run);
- if(g.winner===1){
-  if(!g.reward.includes(relic))return null;
-  if(relic==='phoenix')r.hp=Math.min(3,r.hp+1);
-  r.items.push(relic);r.step++;r.attempt=1;
- }else r.attempt++;
- return newGame(0,0,r);
 }
 function makesFive(b,k,p,extra=-1){
  for(const [dx,dy] of LINES){
@@ -520,7 +541,7 @@ function makesFive(b,k,p,extra=-1){
  }
  return false;
 }
-const fullEligible=(g,p)=>duel(g)||legacy(g)||tower(g)&&p===1;
+const fullEligible=(g,p)=>duel(g)||tower(g)&&p===1;
 function fullIn(a){return (a.fullBonus?2:4)-(a.fullWait||0)}
 function bonusDraw(g,p,i,startedFull){
  const a=g.ps[p];
@@ -532,7 +553,37 @@ function bonusDraw(g,p,i,startedFull){
  const received=draw(g,p,1);
  if(received.length){g.fullBonus=p;g.newCards.push(...received)}
 }
+// Counterplay is a public action, separate from playing a card or spending a turn.
+function defenseCost(g){
+ if(!duel(g)||g.winner!==null||g.ps[g.turn].defended)return 0;
+ if(g.crisis===3-g.turn)return 5;
+ return g.mark?.by===3-g.turn?3:0;
+}
+function react(g,card,targets){
+ const p=g.turn,a=g.ps[p],fee=defenseCost(g);
+ if(!fee||targets.length||card===-3&&!g.crisis)return false;
+ g.last=[];g.effects=[];g.newCards=[];g.changedMark=null;g.lastCast=null;
+ const attack=g.crisis?'力拔山兮':'策反大师';
+ const decline=card===-3;
+ g.log.unshift({p,text:decline?'放弃抵抗':'破招',address:decline?attack:'抵挡'+attack+' · 支付 '+fee+' 能量',skill:card,continued:true});
+ if(decline){settle(g,g.crisis);g.crisis=null;return true}
+ a.defended=true;a.debt=(a.debt||0)+Math.max(0,fee-a.e);a.e=Math.max(0,a.e-fee);
+ if(g.crisis){
+  g.crisis=null;
+  for(const k of POINTS)if(g.b[k]===p+3){g.b[k]=p;g.order.push(k);g.effects.push(k)}
+  if(g.mark?.by===p){
+   const k=g.mark.k;
+   if(g.b[k]===3-p&&!g.shield[k]){g.b[k]=p;g.changedMark=k;g.effects.push(k)}
+   g.mark=null;
+  }
+  const line=check(g.b,p);
+  if(line){g.win=line;settle(g,p)}
+ }else g.mark=null;
+ return true;
+}
 function move(g,card,targets=[]){
+ if(card===-2||card===-3)return react(g,card,targets);
+ if(card< -1)return false;
  const i=effectOf(g,card);
  if(why(g,card)||targets.length!==steps(g,i).length||!targets.every((k,n)=>validTarget(g,i,k,targets.slice(0,n))))return false;
  const p=g.turn,q=3-p,a=g.ps[p],b=g.b,[x,y]=targets,startedFull=a.e>=8;
@@ -574,7 +625,8 @@ function move(g,card,targets=[]){
     if(isRun(g))put(x);
     else{g.pending={k:x,by:p};g.effects.push(x);address+=' · 下次轮到己方时策反'}
     break;
-   case 2:put(x);put(y);address=targets.map(pos).join('、');break;
+   case 2:
+    put(x,p+3);put(y,p+3);address=targets.map(pos).join('、')+' · 虚影占位，下次行动前生效';break;
    case 3:{
     const v=b[x],h=g.shield[x];
     if(b[y])address=pos(x)+' ↔ '+pos(y);
@@ -591,7 +643,7 @@ function move(g,card,targets=[]){
     if(isRun(g)||duel(g))g.newCards.push(...draw(g,p,2));break;
    }
    case 9:{
-    const n=Math.min(4,8-a.e);gain(n);a.debt=3;
+    const n=Math.min(4,8-a.e);gain(n);a.debt=(a.debt||0)+3;
     // 借款没有结束当前一手。保持应对标记、封锁、静如止水限制和补牌计数。
     g.log.unshift({p,text,address:'能量 +'+n+' · 继续行动',skill:i,continued:true,...(card===14?{via:14}:{})});
     bonusDraw(g,p,i,startedFull);
@@ -637,11 +689,11 @@ function move(g,card,targets=[]){
    case 23:put(x,3);put(y,q);break;
    case 24:put(x,p,true);put(y,p,true);address=targets.map(pos).join('、');break;
    case 0:put(x,3);g.sand=x;address+=' · 封锁一手';break;
-   case 26:address='跳过'+owner(q)+'，'+owner(p)+'继续行动';break;
+   case 26:put(x);address+=' · 静水生波，跳过'+owner(q)+'一手，'+owner(p)+'再落一子';break;
    case 27:
     jackpot=dice(publicRoll(g))<.12;
     if(card===27&&jackpot&&g.mode!==6&&!(first&&has(g,'bell')))a.hand=a.hand.filter(k=>k!==27);
-    address=jackpot?'成功 · 直接获胜':card===14?'未命中 · 回合结束':g.mode===6?'未命中 · 进入冷却':'未命中 · 手牌保留，回合结束';
+    address=jackpot?(duel(g)&&!g.ps[q].defended?'命中 · 等待对手破招':'成功 · 直接获胜'):card===14?'未命中 · 本手结束':g.mode===6?'未命中 · 进入冷却':'未命中 · 手牌保留，本手结束';
     break;
    case 29:{
     const count=3+Math.floor(dice(publicRoll(g))*Math.min(3,order.length-2));
@@ -667,12 +719,25 @@ function move(g,card,targets=[]){
   if(own||other){g.win=own||other;settle(g,own?p:q);return true}
   return false;
  }
- if(jackpot){settle(g,p);return true}
- if(checkResult())return true;
- // A skipped turn counts as the opponent's reply for an outstanding mark.
+ if(jackpot){
+  if(!duel(g)||g.ps[q].defended){settle(g,p);return true}
+  g.crisis=p;
+ }
+ if(!g.crisis&&checkResult())return true;
+ // A shadow occupies its point but is neither a real stone nor a removable block.
+ // Resolve the previous pair only when its owner is about to act.
+ if(!g.crisis&&(i!==26||!g.b.includes(0))){
+  const born=POINTS.filter(k=>g.b[k]===q+3);
+  for(const k of born){g.b[k]=q;g.order.push(k);g.effects.push(k)}
+  if(born.length){
+   record.address+=' · '+owner(q)+'虚影成真 '+born.map(pos).join('、');
+   if(checkResult())return true;
+  }
+ }
+ // Delay a mark across a stolen turn, just like shadow materialization.
  const mark=g.mark;
- g.mark=g.pending||null;delete g.pending;
- if(mark&&mark.by===q){
+ g.mark=g.pending||(i===26||g.crisis?mark:null);delete g.pending;
+ if(mark&&mark.by===q&&i!==26&&!g.crisis){
   const k=mark.k;
   if(g.b[k]===p&&!g.shield[k]){
    g.b[k]=q;g.last.push(k);g.effects.push(k);g.changedMark=k;
@@ -680,11 +745,18 @@ function move(g,card,targets=[]){
    if(checkResult())return true;
   }else g.log[0].address+=' · 标记失效';
  }
- if(!g.b.includes(0)&&!Number.isInteger(g.sand))settle(g,0);
+ if(!g.b.includes(0)&&!Number.isInteger(g.sand)){
+  settle(g,0);
+ }
  else{
   if(tower(g)&&p===1&&encoreIn(g)===12)encore(g);
   if(randomMode(g)&&a.moves%drawEvery(g,p)===0)g.newCards.push(...draw(g,p,1));
   bonusDraw(g,p,i,startedFull);
+  if(i===26){
+   const skipped=g.ps[q];
+   skipped.ban=Math.max(0,(skipped.ban||0)-1);
+   skipped.cd=skipped.cd.map(c=>Math.max(c-1,0));
+  }
   g.turn=i===26?p:q;
   const next=g.ps[g.turn];
   if(next.debt>0)next.debt--;else if(!plain(g)&&g.mode!==6)next.e=Math.min(8,next.e+1);
@@ -754,8 +826,14 @@ function replySearch(b,moves){
 // lines, protected stones, pending marks and costs. Never look at hidden cards
 // or sample the real random result in advance.
 function planAI(g){
+ if(g.crisis)return [-2,[]];
+ if(defenseCost(g)&&g.mark){
+  const k=g.mark.k;
+  if(makesFive(g.b,k,1)||evaluateAt(g.b,k,2)>1200||g.ps[2].e>=6)return [-2,[]];
+ }
  const b=g.b,d=g.level,a=g.ps[2],list=rankedMoves(b,d).filter(m=>validTarget(g,-1,m.k)),top=list[0];
- if(!top)return null;
+ if(!top){const k=POINTS.find(j=>validTarget(g,-1,j));return k==null?null:[-1,[k]]}
+ if(quietTurn(g))return [-1,[top.k]];
  const play=(i,...ts)=>[i,ts],normal=k=>play(-1,k);
  const win=list.find(m=>m.attack>=1e7);
  if(win)return normal(win.k);
@@ -773,7 +851,7 @@ function planAI(g){
  const options=[];
  function add(i,...ts){
   if(!ts.every((k,j)=>validTarget(g,i,k,ts.slice(0,j))))return;
-  options.push([i,ts]);
+  if(steps(g,i).length===ts.length)options.push([i,ts]);
  }
  add(-1,baseline);
  if(!danger)add(-1,block.k);
@@ -817,7 +895,7 @@ function planAI(g){
    case 8:if(!danger&&a.hand.length<3)add(card);break;
    case 9:if(!cautious&&a.e<=3&&a.moves>0)add(card);break;
    case 12:for(const k of POINTS)if(b[k]===3)add(card,k);break;
-   case 26:if(cautious||top.attack>=3900)add(card);break;
+   case 26:if(cautious||top.attack>=3900)for(const k of moves.slice(0,4))add(card,k);break;
    case 27:if(threats.length>=2)add(card);break;
    case 29:if(cautious||danger)add(card);break;
   }
@@ -826,15 +904,16 @@ function planAI(g){
  for(const [card,ts] of options){
   const i=effectOf(g,card);
   const [x,y]=ts,grid=b.slice();
-  if(i<0||[7,10,11,12,18].includes(i)){if(x!==undefined)grid[x]=2}
+  if(i<0||[7,10,11,12,18,26].includes(i)){if(x!==undefined)grid[x]=2}
   if(i===29)for(const k of stoneOrder(g).slice(-3))grid[k]=0;
-  if(i===2){grid[x]=grid[y]=2}
+  if(i===2){grid[x]=grid[y]=5}
   if(i===0)grid[x]=3;
   if(i===1&&isRun(g))grid[x]=2;
   if(i===3||i===5){grid[x]=b[y];grid[y]=b[x]}
   if(i===4)grid[x]=3;
   if(i===6)for(const j of area(x))if(g.shield[j]!==2)grid[j]=0;
-  if(i!==9&&g.mark?.by===1&&grid[g.mark.k]===2&&!(i===18&&area(x).includes(g.mark.k)))grid[g.mark.k]=1;
+  if(i!==9&&i!==26)for(const k of POINTS)if(grid[k]===4)grid[k]=1;
+  if(i!==9&&i!==26&&g.mark?.by===1&&grid[g.mark.k]===2&&!(i===18&&area(x).includes(g.mark.k)))grid[g.mark.k]=1;
   if(check(grid,2))return [card,ts];
   const loses=check(grid,1);
   if(loses)continue;
@@ -853,6 +932,11 @@ function planAI(g){
   score+=Math.log1p(force)*2.5-Math.log1p(risk)*2.4;
   if(forks>=2)score+=340;else if(forks)score+=68;
   if(i===29&&!loss&&danger)score+=14;
+  if(i===2){
+   const future=grid.map(v=>v===5?2:v);
+   if(check(future,2)&&!loss)score+=480;
+   else score+=ts.reduce((s,k)=>s+Math.log1p(evaluateAt(future,k,2)),0);
+  }
   if(i===26)score+=danger?32:20;
   else if(loss)score-=i===27?8000:10000+loss*500;
   if(i===-1)score+=x===baseline?5:0;
@@ -951,13 +1035,13 @@ const ICONS={globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2c-7 6-
  check:'M4 12l5 5L20 6'
 };
 const icon=(id,cl='')=>'<svg class="ico '+cl+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+ICONS[id]+'"/></svg>';
-const tile=i=>i<16?i:({16:0,17:4,18:10,19:9,20:5,21:1,22:15,23:3,24:2,26:8,27:6,29:15})[i];
-const skillPic=i=>i<16?pic(i):'<span aria-hidden="true" class="variant v'+i+'">'+pic(tile(i))+'<i>'+['拆','封','护','偷','镜','反','生','挪','双','沙','静','力','净','时'][i-16]+'</i></span>';
-const pic=i=>'<span class="picture" style="background-position:'+((i%4)*100/3)+'% '+(Math.floor(i/4)*100/3)+'%"></span>';
+const pic=i=>'<span aria-hidden="true" class="picture sigilArt" style="background-position:'+((i%8)*100/7)+'% '+(Math.floor(i/8)*100/7)+'%"></span>';
+const relicPic=k=>pic(({jade:53,flame:54,shield:55,silence:56,gold:57,bell:58,phoenix:59})[k]??61);
+const skillPic=i=>pic(i<=24?i:({26:25,27:26,29:27})[i]);
 const stone=p=>'<i class="stone '+(p===2?'white':'')+'"></i>';
 const avatar=(i,p)=>'<span class="avatar" style="background-position:'+(i%3)*50+'% '+(i>2?100:0)+'%">'+stone(p)+'</span>';
 const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
-const titleOf=g=>tower(g)?'第 '+(g.run.floor+1)+' 层 · '+towerName(g):isRun(g)?'第'+NUM[g.run.step]+'关 · '+STAGES[g.run.step][0]:MODES[g.mode][0];
+const titleOf=g=>tower(g)?chapter(g.run)+' · '+towerName(g):MODES[g.mode][0];
 const botTurn=()=>vsAI(G)&&G.turn===2&&G.winner===null;
 const hpView=g=>'<span class="hp line" aria-label="剩余 '+g.run.hp+' 条命" title="剩余 '+g.run.hp+' 条命">'+repeat(g.run.max||3,k=>icon('heart',k<g.run.hp?'':'empty'))+'</span>';
 const boardSize=1200,offset=67,space=(boardSize-offset*2)/14;
@@ -1055,7 +1139,13 @@ function paint(){
  if(!ctx||surfaceGrid!==N)sizeBoard();
  ctx.clearRect(0,0,boardSize,boardSize);
  ctx.drawImage(backing,0,0,boardSize,boardSize);
- for(let k=0;k<225;k++)if(G.b[k])drawStone(k,G.b[k]);
+ for(let k=0;k<225;k++)if(G.b[k]){
+  if(G.b[k]<=3){drawStone(k,G.b[k]);continue}
+  const [x,y]=center(k);
+  ctx.save();ctx.globalAlpha=.46;drawStone(k,G.b[k]-3);ctx.globalAlpha=1;
+  ctx.setLineDash([11,6]);circle(ctx,x,y,34,'#773ec0',5);ctx.setLineDash([]);
+  ctx.fillStyle='#502385';ctx.textAlign='center';ctx.font='bold 28px serif';ctx.fillText('影',x,y+10);ctx.restore();
+ }
  if(G.mark){
   const [x,y]=center(G.mark.k);
   circle(ctx,x,y,37,'#ffdf75',6);circle(ctx,x,y,30,'#d43b24',4);
@@ -1092,18 +1182,16 @@ function paint(){
  drawTouchRing();
 }
 function stageView(){
- let s=G.run.step;
+
  if(tower(G)){
-  $('stage').innerHTML='<button data-do="journey" class="line stageName"><span class="chapter serif">第 '+(G.run.floor+1)+' 层</span><h2>'+towerName(G)+'</h2>'+icon('down')+'</button>'+coins(G.run.coins)+hpView(G);
+  $('stage').innerHTML='<button data-do="journey" class="line stageName"><span class="chapter serif">'+chapter(G.run)+'</span><h2>'+towerName(G)+'</h2>'+icon('down')+'</button>'+coins(G.run.coins)+hpView(G);
   return;
  }
- $('stage').innerHTML=isRun(G)?
- '<button class="line stageName" data-do="journey" title="查看五关路线"><span class="chapter serif">第'+NUM[s]+'关</span><h2>'+STAGES[s][0]+'</h2></button><button class="path" data-do="journey" aria-label="五关路线">'+repeat(5,j=>(j?'<i class="link"></i>':'')+(j===4?icon('crown',s===j?'live':''):'<i class="step '+(s===j?'live':j<s?'done':'')+'"></i>'))+'</button>'+hpView(G):
- '<div class="line stageName"><span class="chapter serif">'+(vsAI(G)?LEVELS[G.level]:'双人')+'</span><h2>'+MODES[G.mode][0]+'</h2></div><button class="soft" data-do="mode">更多玩法 '+icon('down')+'</button>';
+ $('stage').innerHTML= '<div class="line stageName"><span class="chapter serif">'+(vsAI(G)?LEVELS[G.level]:'双人')+'</span><h2>'+MODES[G.mode][0]+'</h2></div><button class="soft" data-do="mode">更多玩法 '+icon('down')+'</button>';
 }
 function playerView(p){
- let a=G.ps[p],me=G.turn===p&&G.winner===null,ai=p===2&&vsAI(G),face=p===1?0:tower(G)?FOES[G.run.foe].face:isRun(G)?G.run.step+1:vsAI(G)?1+G.level:2;
- let name=G.net?(G.net.my===p?'我方':'好友'):vsAI(G)?ai?(tower(G)?towerName(G):isRun(G)?STAGES[G.run.step][1]:'电脑 · '+LEVELS[G.level]):'我方':'玩家'+NUM[p-1];
+ let a=G.ps[p],me=G.turn===p&&G.winner===null,ai=p===2&&vsAI(G),face=p===1?0:tower(G)?FOES[G.run.foe].face:vsAI(G)?1+G.level:2;
+ let name=G.net?(G.net.my===p?'我方':'好友'):vsAI(G)?ai?(tower(G)?towerName(G):'电脑 · '+LEVELS[G.level]):'我方':'玩家'+NUM[p-1];
  let tag=me?(ai?'思考中':'行动中'):p===1?'黑方':'白方';
  if(tower(G)&&ai&&!me)tag=FOES[G.run.foe].grade+' · 白方';
  if(a.ban)tag='禁言 '+Number(a.ban)+' 回合';else if(a.debt)tag='停回能 '+a.debt;
@@ -1114,7 +1202,7 @@ function escapeEntry(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt
 const handsPlayed=g=>g.log.reduce((n,m)=>n+Number(!m.continued),0);
 function entries(){
  let hand=handsPlayed(G);
- return G.log.map(({p,text,address,continued})=>'<div class="entry"><small>'+(continued?'借':hand--)+'</small>'+stone(p)+'<span>'+escapeEntry(text)+'</span><small>'+escapeEntry(address)+'</small></div>').join('')||'<div class="emptylog">'+icon('grid')+'黑方先行，横竖斜连成五子获胜</div>';
+ return G.log.map(({p,text,address,continued})=>'<div class="entry"><small>'+(continued?'+':hand--)+'</small>'+stone(p)+'<span>'+escapeEntry(text)+'</span><small>'+escapeEntry(address)+'</small></div>').join('')||'<div class="emptylog">'+icon('grid')+'黑方先行，横竖斜连成五子获胜</div>';
 }
 function cardHTML(i,p){
  let a=G.ps[p],spent=i!==10&&a.used.includes(i)||G.mode===6&&a.cd[i]>0,c=cost(G,i,p);
@@ -1154,7 +1242,7 @@ function cardsView(){
  let p=G.net?.my||(vsAI(G)?1:G.turn),a=G.ps[p],cards=$('cards');
  const masked=privateGame(G)&&(!visibleHand||G.winner!==null),ids=masked?[]:skillList(G,p);
  const rolls=duel(G)?a.mulligan:G.rerolls;
- const canRoll=!waiting(G)&&!masked&&(legacy(G)||duel(G))&&!a.moves&&G.winner===null;
+ const canRoll=!waiting(G)&&!masked&&duel(G)&&!a.moves&&G.winner===null;
  $('handTitle').innerHTML=icon(plain(G)?'log':'cards')+(plain(G)?'对局记录':tower(G)?'我的招式':randomMode(G)?(privateGame(G)?owner(p):'我的')+'手牌':G.limited?'随机招式':'全部招式')+(ids.length?'<small class="count">'+ids.length+'</small>':'');
  $('reroll').hidden=!canRoll;$('reroll').disabled=!rolls;
  $('reroll').innerHTML=icon('dice')+(rolls?'换一批 · '+rolls:'已换牌');
@@ -1163,7 +1251,7 @@ function cardsView(){
  plain(G)?entries():ids.map(i=>cardHTML(i,p)).join('')||'<div class="emptylog">'+icon('cards')+(tower(G)?'招式用完了，下一战恢复':'暂时没有手牌')+'</div>';
  let foot=G.winner!==null?'本局已结束':plain(G)?'无禁手，连续五子或以上获胜':tower(G)?'再行动 <b>'+encoreIn(G)+'</b> 次观众救场':randomMode(G)?'再行动 <b>'+nextDraw(G,p)+'</b> 次抽牌':G.mode===6?'除免死金牌外，冷却 3 回合':'除免死金牌外，每招限用 1 次';
  if(G.winner===null&&fullEligible(G,p)&&a.e===8&&!masked)foot+=' · 满能 '+fullIn(a)+' 手补牌';
- $('handFoot').innerHTML=icon('time')+'<span>'+foot+'</span>'+(legacy(G)?'<button data-do="enemy">'+icon('cards')+'对手手牌 '+G.ps[2].hand.length+'</button>':tower(G)?'<button data-do="journey">'+icon('tower')+'路线</button>':privateGame(G)&&!masked?'<button data-do="cover">'+icon('hide')+'收起手牌</button>':duel(G)?'<small>'+icon('hide')+' 双方暗牌</small>':'');
+ $('handFoot').innerHTML=icon('time')+'<span>'+foot+'</span>'+(tower(G)?'<button data-do="journey">'+icon('tower')+'路线</button>':privateGame(G)&&!masked?'<button data-do="cover">'+icon('hide')+'收起手牌</button>':duel(G)?'<small>'+icon('hide')+' 双方暗牌</small>':'');
 }
 function cardBacks(){
  return '<div class="backs">'+repeat(3,()=>'<i>'+icon('cards')+'</i>')+'</div>';
@@ -1172,15 +1260,21 @@ function cardBacks(){
 function statusView(){
  const last=G.log[0];
  const hint=last&&(G.net&&last.p!==G.net.my||vsAI(G)&&last.p===2||privateGame(G))?'对手'+escapeEntry(last.text)+(last.address?' '+escapeEntry(last.address):''):(plain(G)?'点击棋盘落子':'落子或使用技能');
- const ai=botTurn(),done=G.winner!==null,a=G.ps[G.turn],act=G.net?'你的回合':vsAI(G)?'你的回合':owner(G.turn)+'回合';
+ const ai=botTurn(),done=G.winner!==null,a=G.ps[G.turn],act=G.net?'轮到你':vsAI(G)?'轮到你':'轮到'+owner(G.turn);
  let status=done?G.winner===0?'平局':owner(G.winner)+'获胜':waiting(G)?(connected()?'等待好友落子…':'等待重新连接…'):ai?'对手思考中…':a.ban?'已被禁言，请普通落子':sel>=0?spellName(sel,effectOf(G,sel))+' · 请选择'+steps(G,sel)[targets.length]:'<b>'+act+'</b><small>'+hint+'</small>';
- $('status').innerHTML='<i class="statusDot"></i><span>'+status+'</span>';
+ const round=1+Math.floor(G.log.reduce((n,m)=>n+(m.continued?0:m.skill===26?2:1),0)/2);
+ $('status').innerHTML='<i class="statusDot"></i><span>'+(done?'':'第 '+round+' 回合 · ')+status+'</span>';
  const notice=$('ruleNotice');
  const messages=[];
- if(!done&&G.mark)messages.push(pos(G.mark.k)+' 已标记 · 本手移走或保护可解');
+ const defend=$('defend'),fee=defenseCost(G);
+ defend.hidden=!fee||ai||waiting(G);
+ if(!defend.hidden)defend.textContent=(G.crisis?'应对绝杀':'破招')+' · '+fee;
+ if(!done&&G.crisis)messages.push('力拔山兮命中 · 等待破招');
+ if(!done&&G.b.some(v=>v>3))messages.push('虚影占位 · 轮到施法方时成真');
+ if(!done&&G.mark)messages.push(pos(G.mark.k)+' 已标记 · 移走或保护可解'+(fee?'，也可点破招':''));
  if(!done&&Number.isInteger(G.sand))messages.push(pos(G.sand)+' 本手封锁');
- if(!done&&G.log[0]?.continued)messages.push('借款到账 · '+owner(G.turn)+'继续行动');
- if(!done&&quietTurn(G))messages.push(owner(G.turn)+' 追加行动 · 本手不可连五或长连');
+ if(!done&&G.log[0]?.skill===9)messages.push('借款到账 · '+owner(G.turn)+'继续行动');
+ if(!done&&quietTurn(G))messages.push(owner(G.turn)+' 追加落子 · 本手不可连五或长连');
  if(!done&&G.fullBonus)messages.push(owner(G.fullBonus)+' 满能补牌 +1');
  if(Number.isInteger(G.changedMark))messages.push(pos(G.changedMark)+' 已策反');
  const message=messages.join('　');
@@ -1206,7 +1300,7 @@ function render(){
  $('players').innerHTML=playerView(1)+playerView(2);
  stageView();statusView();cardsView();
  $('loot').classList.toggle('plain',!isRun(G));
- $('items').innerHTML=isRun(G)?icon('gem')+'宝物'+(G.run.items.length?G.run.items.map(k=>pic(RELICS[k][2])).join(''):'<small>过关后可选取</small>'):'<small>'+icon('time')+' 第 '+(handsPlayed(G)+Number(G.winner===null))+' 手</small>';
+ $('items').innerHTML=isRun(G)?icon('gem')+'宝物'+(G.run.items.length?G.run.items.map(k=>relicPic(k)).join(''):'<small>过关后可选取</small>'):'<small>'+icon('time')+' 第 '+(handsPlayed(G)+Number(G.winner===null))+' 手</small>';
  if(tower(G))$('items').innerHTML=icon('gem')+'行囊 <small>'+G.run.kit.length+' 招 · '+G.run.items.length+' 宝物</small>';
  $('items').disabled=!isRun(G);
  $('logBtn').innerHTML=icon('log')+'战报'+icon('arrow');
@@ -1218,8 +1312,8 @@ function render(){
 const KEY='skillGomoku.v5.0';
 let memoryOK=true;
 function read(key){try{if(window.songSave?.signed)return key===KEY?window.songSave.read(KEY):null;return JSON.parse(localStorage.getItem(key))}catch{return null}}
-const usable=g=>g&&MODES[g.mode]&&g.ps?.length===3&&g.b?.length===225&&Array.isArray(g.run?.items)&&Array.isArray(g.log)&&(!tower(g)||g.run.paths?.length===9);
-const ongoing=g=>usable(g)&&(isRun(g)?g.run.hp>0&&g.run.wins<5:g.winner===null);
+const usable=g=>g&&MODES[g.mode]&&g.ps?.length===3&&g.b?.length===225&&Array.isArray(g.run?.items)&&Array.isArray(g.log)&&(!tower(g)||[9,10,11].includes(g.run.paths?.length)&&!!g.run.paths[g.run.floor]);
+const ongoing=g=>usable(g)&&(isRun(g)?g.run.hp>0&&g.run.phase!=='over':g.winner===null);
 let upgradedSave=false;
 // 旧版把所有保护存成布尔值。按历史位置找回仍在盘上的金牌。
 function recoverGold(g){
@@ -1279,6 +1373,8 @@ if(data?.v!==5||!data.slots||!data.stats||!data.meta){
  }
 }
 if(window.songSave?.signed)Object.assign(data,window.songSave.device?.(KEY)||{});
+
+ if(!usable(data.slots[data.last]?.g))data.last=8;
 for(const slot of Object.values(data.slots)){mergeCards(slot?.g);mergeCards(slot?.prev)}
 mergeCards(data.room);
 return data;
@@ -1328,7 +1424,7 @@ function hideCast(){clearTimeout(spellTimer);$('spellNotice').hidden=true}
 function effectText(g,card,i){
  if(card===14){
   if(i===10)return (isRun(g)||duel(g))?'落一枚免死金牌保护的棋子':'保护一枚己棋，可抵挡天降正义';
-  if(i===27)return '12% 概率直接获胜，未命中则结束本手';
+  if(i===27)return duel(g)?'12% 命中绝杀，对方可破招。未命中结束本手':'12% 直接获胜，未命中结束本手';
  }
  return desc(g,i);
 }
@@ -1371,11 +1467,7 @@ function recordResult(){
  if(tower(G)){
   const m=data.meta;
   m.xp+=G.gained.xp;m.total+=G.gained.xp;m.best=Math.max(m.best,G.run.wins);
-  if(G.run.phase==='over'){m.runs++;if(G.run.wins===5)m.clears++}
- }else if(isRun(G)){
-  s.best=Math.max(s.best,G.run.wins);
-  if(G.run.wins===5){s.clears++;s.runs++}
-  if(!G.run.hp)s.runs++;
+  if(G.run.phase==='over'){m.runs++;if(cleared(G.run))m.clears++}
  }
 }
 // 只向绘制层传入公开的对局结果。技能变更前保留一份盘面，便于演示消除与移子。
@@ -1396,7 +1488,7 @@ function playScene(before,points=[]){
   window.inkFX.stop();return 0
  }
  const conceded=last.text==='认输';
- const finale=final&&G.winner===1&&isRun(G)&&G.run.wins===5;
+ const finale=final&&G.winner===1&&isRun(G)&&cleared(G.run);
  return window.inkFX.play({
   go:ISGO,n:N,center,space,old:before,i:last.skill,p:last.p,points,
   pieces:G.b,shield:G.shield,mark:G.mark?.k,changed:conceded?null:G.changedMark,
@@ -1417,6 +1509,14 @@ function remember(){
  if(isRun(G)&&!G.undos)return;
  undoList.push(clone(G));if(undoList.length>120)undoList.shift();
 }
+let waterUntil=0;
+function counterPrompt(){
+ const fee=defenseCost(G);
+ if(!fee||waiting(G)||botTurn()||G.winner!==null)return;
+ const due=Math.max(0,fee-G.ps[G.turn].e);
+ const label=G.crisis?'力拔山兮命中':'策反标记 · '+pos(G.mark.k);
+ openBox('reaction',label,'<p>'+owner(G.turn)+'每局有一次破招机会，禁言时也可用。'+(G.crisis?'放弃抵抗将立即落败。':'也可返回棋盘，移走或保护被标记的棋子。')+'</p><div class="summary">支付 '+fee+' 能量，抵消招式后仍能行动。'+(due?'差 '+due+' 点，接下来额外停回能 '+due+' 次。':'')+'</div><div class="dialogActions">'+(G.crisis?'<button data-do="yieldHit">放弃抵抗</button>':'<button data-do="close">暂不使用</button>')+'<button class="primary" data-do="breakHit">支付 '+fee+' · 破招</button></div>');
+}
 function execute(i,points){
  if(waiting(G)||G.winner!==null)return false;
  const p=G.turn,human=!botTurn();
@@ -1424,8 +1524,10 @@ function execute(i,points){
  const before=previousBoard(i);
  if(!move(G,i,points)){if(human&&!G.net&&(!isRun(G)||G.undos))undoList.pop();return false}
  if(G.net)transmit(i,points);
+ if(G.lastCast===26&&G.winner===null)waterUntil=performance.now()+(activeFX()?1100:0);
  clearPick();if(G.turn!==p)maskHand();
- if(i>=0){
+ if(i<=-2){hideCast();tone(420);toast(i===-2?'破招成功，可继续行动':'放弃抵抗')}
+ else if(i>=0){
   data.stats.skills++;tone(285+i*21,.23);tone(570+i*21,.28,.09);
   if(G.effects.length&&!activeFX())showLastPoint(true);
   castNotice(p,i);
@@ -1439,6 +1541,7 @@ function execute(i,points){
  }else if(G.newCards.length&&human&&vsAI(G))toast('抽到「'+G.newCards.map(k=>SKILLS[k][0]).join('」「')+'」');
  if(G.winner!==null){endEvent(before,points);return true}
  render();save();playScene(before,points);schedule();
+ if(G.crisis&&!botTurn()&&!waiting(G))counterPrompt();
  if(!isRun(G)&&randomMode(G))$('cards').scrollTop=0;
  return true;
 }
@@ -1462,7 +1565,7 @@ function chooseSkill(i){
  if(!steps(G,effect).length){
   const text=effectText(G,i,effect)+(effect===9?'。本次实际获得 '+Math.min(8-G.ps[G.turn].e,4)+' 点能量':'');
   const detail=effect===29?'。本次将撤回 '+(stoneOrder(G).length===3?'3':'3～'+Math.min(5,stoneOrder(G).length))+' 子，封锁格不受影响':'';
-  confirmBox(spellName(i,effect),text+detail+([9,26].includes(effect)?'。确认后仍由你行动。':'。施法会结束这一回合。'),'确认施法',()=>execute(i,[]),false,skillPic(effect));
+  confirmBox(spellName(i,effect),text+detail+([9,26].includes(effect)?'。确认后仍由你行动。':'。施法会结束本手。'),'确认施法',()=>execute(i,[]),false,skillPic(effect));
   return;
  }
  sel=i;statusView();paint();
@@ -1472,11 +1575,14 @@ function chooseSkill(i){
 }
 function act(k){
  if(view!=='game'||G.winner!==null||botTurn()||waiting(G)||dlg.open||k<0)return;
+ if(G.crisis){counterPrompt();return}
+ if(quietTurn(G)&&performance.now()<waterUntil)return;
  if(!validTarget(G,sel,k,targets)){
   if(targets.includes(k)){targets=[];paint();statusView();return}
   if(breaksQuiet(G,sel,k,targets))toast('静如止水追加行动不能连五或长连，请换一个点');
   else if(effectOf(G,sel)===6&&area(k).some(j=>G.shield[j]===2))toast('免死金牌可抵挡天降正义');
-  else if(effectOf(G,sel)===2&&targets.length&&!G.b[k])toast('影分身第二子不能连五，请换一个点');
+  else if(G.b[k]>3)toast('虚影已占位，轮到施法者时成真');
+  else if(effectOf(G,sel)===26)toast('请留出一处不能连五的追加落点');
   else if(effectOf(G,sel)===3&&targets.length&&G.b[k]===G.b[targets[0]])toast('同色棋子不能交换，请选空位或异色棋子');
   else if(G.shield[k]&&G.b[k]===3-G.turn&&sel>=0&&effectOf(G,sel)!==3)toast('这枚棋子受保护');
   else if(sel>=0)toast('请选择'+steps(G,sel)[targets.length]);
@@ -1504,7 +1610,7 @@ function undo(){window.inkFX?.stop(true);
  G=prev;maskHand();if(isRun(G))G.undos=0;
  clearPick();$('fx').classList.remove('flash');render();save();tone(362);schedule();
 }
-function begin(g,prev=null){window.inkFX?.stop(true);
+function begin(g,prev=null){waterUntil=0;window.inkFX?.stop(true);
  hideCast();
  if(dlg.open)closeBox();
  view=tower(g)&&!['fight','result','over'].includes(g.run.phase)?'route':'game';
@@ -1561,10 +1667,10 @@ function goHome(){
 }
 function savedInfo(g){
  if(tower(g)){
-  const r=g.run,part=r.phase==='fight'?'对战 '+handsPlayed(g)+' 手':r.phase==='result'?(g.winner===1?'待进下一层':'待重试'):EVENTS[r.phase]?.[0]||'选路线';
-  return '第 '+(r.floor+1)+' 层 · '+r.hp+' 条命 · '+part;
+  const r=g.run,part=r.phase==='fight'?'对战 '+handsPlayed(g)+' 手':r.phase==='result'?(g.winner===1?'待前进':'待重试'):EVENTS[r.phase]?.[0]||'选路线';
+  return chapter(r)+' · '+r.hp+' 条命 · '+part;
  }
- if(legacy(g))return '第'+NUM[g.run.step]+'关 · '+g.run.hp+' 条命 · '+(g.winner===null?handsPlayed(g)+' 手':g.winner===1?'待选宝物':'待重试');
+
  return (vsAI(g)?LEVELS[g.level]+' · ':'')+(g.limited?'随机 5 招 · ':'')+handsPlayed(g)+' 手';
 }
 function saveList(){
@@ -1573,11 +1679,11 @@ function saveList(){
  if(!list.length)return memoryOK?'':'<p class="memoryWarn">'+note+'</p>';
  return '<section class="saveBox" aria-label="未完成的进度"><div class="row"><h3>'+icon('time')+'游戏进度</h3><small>'+note+'</small></div><div class="saveScroll">'+
  list.map(({g})=>'<div class="saveSlot"><div class="saveName">'+icon(MODES[g.mode][2])+'<strong>'+MODES[g.mode][0]+'</strong><small>'+savedInfo(g)+'</small></div>'+
- '<div class="saveButtons"><button class="primary" data-resume="'+g.mode+'">继续'+(tower(g)?'爬塔':legacy(g)?'闯关':'对局')+'</button><button class="soft" data-reset="'+g.mode+'">重新开始</button><button class="dropSave" data-drop="'+g.mode+'" aria-label="删除'+MODES[g.mode][0]+'进度">删除</button></div></div>').join('')+'</div></section>';
+ '<div class="saveButtons"><button class="primary" data-resume="'+g.mode+'">继续'+(tower(g)?'爬塔':'对局')+'</button><button class="soft" data-reset="'+g.mode+'">重新开始</button><button class="dropSave" data-drop="'+g.mode+'" aria-label="删除'+MODES[g.mode][0]+'进度">删除</button></div></div>').join('')+'</div></section>';
 }
 
 function hallView(){
- const major=[5,8,7],minor=[1,2,6,0];
+ const major=[5,8,7],minor=[1,2,6];
  const list=saveList();$('hall').classList.toggle('hasSaves',!!list);
  $('hall').innerHTML='<div class="mast"><div class="bigTitle"><h2>技能五子棋</h2><i class="seal">不讲<br>武德</i></div></div>'+
  roomListing()+list+'<div class="modes">'+major.map(m=>{
@@ -1589,18 +1695,19 @@ function hallView(){
  '<small>黑方先手 · 五子连珠获胜</small>'+'</div>';
 }
 function setup(m){
+ if(!MODES[m])return;
  chosen=m;limited=data.slots[m]?.g.limited??true;difficulty=data.slots[m]?.g.level??1;
  showSetup();
 }
 function showSetup(){
  const m=chosen,slot=data.slots[m]?.g,exists=ongoing(slot);
  let body='<p>'+MODES[m][1]+'</p>';
- if(m===5||m===8)body='<p>双方各抽 5 张暗牌，首手前可换一批。每行动 5 次再抽 1 张。满能普通落子 4 手额外抽牌，此后每 2 手再抽，施法重置。'+(m===5?'换人时自动藏牌，请交给对方再点开。':'你执黑先手，电脑的手牌保密。')+'</p><div class="summary">'+icon('cards')+' 每方起手各有一招「策反大师」或「影分身」，第 4 次行动起解禁。</div>';
- if(m===7)body='<p>开局随机 4 招，带着它们一路闯过九层。每战恢复全部招式，击败天元棋圣即可登顶。</p><div class="summary">新旅程 · '+data.meta.max+' 条命 · 12 铜钱<br>对手明牌，输了扣一条命，保留招式重试。<br>战斗赚经验，到局外商店解锁新招与生命。</div>';
+ if(m===5||m===8)body='<p>双方各抽 5 张暗牌，首手前可换一批。每行动 5 次再抽 1 张。满能普通落子 4 手额外抽牌，此后每 2 手再抽，施法重置。'+(m===5?'换人时自动藏牌，请交给对方再点开。':'你执黑先手，电脑的手牌保密。')+'</p><div class="summary">'+icon('cards')+' 每方每局可破招一次，3 能量解除策反，5 能量抵挡力拔山兮，不足可透支。每方起手各有一招「策反大师」或「影分身」，第 4 次行动起解禁。</div>';
+ if(m===7)body='<p>开局随机 4 招，共三层，每层 9–11 关、3–5 条路线，各有一位首领。每战恢复全部招式，击败天元棋圣即可登顶。</p><div class="summary">新旅程 · '+data.meta.max+' 条命 · 12 铜钱<br>对手明牌，输了扣一条命，保留招式重试。<br>战斗赚经验，到局外商店解锁新招与生命。</div>';
  if([2,4,8].includes(m))body+='<h3>人机难度</h3><div id="levels">'+LEVELS.map((n,j)=>'<button data-level="'+j+'" class="'+(difficulty===j?'picked':'')+'">'+n+'</button>').join('')+'</div>';
  if(supportsPool(m))body+='<h3>新局技能池</h3><div id="pools"><button data-pool="1" class="'+(limited?'picked':'')+'">双方各随机 5 招</button><button data-pool="0" class="'+(!limited?'picked':'')+'">全部招式</button></div><p>本模式不补牌。持续抽牌请选「'+(m===4?'技能人机':'技能竞技')+'」。</p>';
  if(exists)body+='<p class="flavor">已保存 · '+savedInfo(slot)+'</p>';
- openBox('mode',MODES[m][0],body+'<p id="tapTip">触屏先点预览，再点原位确认。点别处可改选。</p>'+'<div class="dialogActions">'+(exists?'<button data-do="continue" class="primary">继续'+(m===7?'爬塔':m===0?'闯关':'对局')+'</button>':'')+'<button class="'+(exists?'':'primary')+'" data-do="new">'+(exists?'重新开始':m===7?'开始新旅程':m===0?'全新闯关':'开始新局')+'</button></div>');
+ openBox('mode',MODES[m][0],body+'<p id="tapTip">触屏先点预览，再点原位确认。点别处可改选。</p>'+'<div class="dialogActions">'+(exists?'<button data-do="continue" class="primary">继续'+(m===7?'爬塔':'对局')+'</button>':'')+'<button class="'+(exists?'':'primary')+'" data-do="new">'+(exists?'重新开始':m===7?'开始新旅程':'开始新局')+'</button></div>');
 }
 function startNew(m,l,pool=false){
  const prev=data.slots[m]?.g,launch=()=>begin(newGame(m,l,freshRun(),undefined,pool));
@@ -1609,13 +1716,13 @@ function startNew(m,l,pool=false){
  }else launch();
 }
 function restart(){
- if(!isRun(G)||!G.run.hp||G.run.wins===5){startNew(G.mode,G.level,G.limited);return}
- openBox('restart','重开选项','<p>'+titleOf(G)+'，剩余 '+G.run.hp+' 条命。</p><div class="dialogActions"><button data-do="fresh" class="danger">'+(tower(G)?'重新爬塔':'重新闯关')+'</button>'+(G.winner===null?'<button class="primary" data-do="forfeit">本局认输</button>':'<button class="primary" data-do="result">查看结算</button>')+'</div><button data-do="close" class="minor">继续当前进度</button>');
+ if(!isRun(G)||!G.run.hp||cleared(G.run)){startNew(G.mode,G.level,G.limited);return}
+ openBox('restart','重开选项','<p>'+titleOf(G)+'，剩余 '+G.run.hp+' 条命。</p><div class="dialogActions"><button data-do="fresh" class="danger">'+'重新爬塔'+'</button>'+(G.winner===null?'<button class="primary" data-do="forfeit">本局认输</button>':'<button class="primary" data-do="result">查看结算</button>')+'</div><button data-do="close" class="minor">继续当前进度</button>');
 }
 
 function relicView(k,active=false){
  const [title,text,i]=RELICS[k],tag=active?'button':'div';
- return '<'+tag+(active?' data-prize="'+k+'"':'')+' class="opt line">'+pic(i)+'<span><strong>'+title+'</strong><small>'+text+'</small></span>'+(active?icon('arrow'):'')+'</'+tag+'>';
+ return '<'+tag+(active?' data-prize="'+k+'"':'')+' class="opt line">'+relicPic(k)+'<span><strong>'+title+'</strong><small>'+text+'</small></span>'+(active?icon('arrow'):'')+'</'+tag+'>';
 }
 function results(){
  if(G.winner===null)return;
@@ -1623,19 +1730,7 @@ function results(){
  if(tower(G)){towerResult();return}
  let r=G.run,w=G.winner,title=w===0?'平局':owner(w)+'获胜',body='',action='';
  const recap='<div class="summary">'+titleOf(G)+' · 共 '+handsPlayed(G)+' 手 · 施法 '+(G.ps[1].casts+G.ps[2].casts)+' 次</div>';
- if(isRun(G)){
-  if(w===1&&r.wins<5){
-   title='第'+NUM[r.step]+'关告破';body='<p>选一件宝物，带入接下来的所有关卡。</p><div class="relicopts">'+G.reward.map(k=>relicView(k,true)).join('')+'</div><p class="flavor">下一关 · '+STAGES[r.step+1][0]+'　'+STAGES[r.step+1][1]+'</p><p>'+STAGES[r.step+1][4]+'</p>';
-  }else if(r.wins===5||!r.hp){
-   title=r.wins===5?'五关尽破，天下无双':'江湖再见';
-   body='<div class="center">'+pic(r.wins===5?15:14)+'</div><div class="summary">本次闯关通过 '+r.wins+' / 5 关，施法 '+r.casts+' 次。<br>随身宝物　'+(r.items.map(k=>RELICS[k][0]).join('、')||'暂无')+'</div>';
-   action='<button data-do="fresh" class="primary">再闯江湖</button>';
-  }else{
-   title=w===0?'平分秋色':'惜败一局';
-   body='<div class="line">'+hpView(G)+'</div><p class="flavor">'+(w===0?'平局不扣命':'失去 1 条命')+'，保留已获得的宝物。</p><p>重试本关时，双方都会重新抽牌。</p>'+recap;
-   action='<button data-do="retry" class="primary">重试本关</button>';
-  }
- }else{body=recap+(canUndoLoss()?'<button class="soft netWide" data-do="undoLoss">悔棋 · 回到落子前</button>':'');action='<button data-do="fresh" class="primary">再来一局</button>'}
+ {body=recap+(canUndoLoss()?'<button class="soft netWide" data-do="undoLoss">悔棋 · 回到落子前</button>':'');action='<button data-do="fresh" class="primary">再来一局</button>'}
  openBox('result',title,body+'<div class="dialogActions"><button data-do="close">查看棋盘</button>'+action+'</div>');
 }
 const skillRow=(i,g=G,quote=false)=>'<div class="opt line">'+skillPic(i)+'<span><strong>'+SKILLS[i][0]+(g.mode===6?'':' · '+priceOf(g,i))+'</strong><small>'+desc(g,i)+'</small>'+(quote?'<em class="quip">「'+SKILLS[i][3]+'」</em>':'')+'</span></div>';
@@ -1645,47 +1740,79 @@ function resources(){
 }
 function road(){
  const r=G.run;
- return '<div class="road">'+r.paths.map((nodes,j)=>'<div class="floor '+(j===r.floor?'now':j<r.floor?'past':'')+'"><small>'+(j<r.floor?icon('check'):String(j+1).padStart(2,'0'))+'</small>'+nodes.map(n=>{
-  const f=FOES[n.key],e=EVENTS[n.key],active=r.route[j]===n.key;
-  return '<span class="'+(active?'walked':r.route[j]?'missed':'')+'">'+icon(f?(n.key==='boss'?'crown':'sword'):e[2])+(f?f.name:e[0])+'</span>';
- }).join('')+'</div>').join('')+'</div>';
+ const centerX=(i,k)=>100*(k+.5)/r.paths[i].length;
+ const name={fire:'将军',moon:'仙子',easy:'小童',mid:'剑客',boss:'首领',shop:'商店',relic:'藏宝阁',rest:'茶馆',chest:'宝箱'};
+ let html='<div class="trailMap"><div class="mapLegend">'+(r.ways?r.ways+' 条路线':'旧版路线')+' · '+r.paths.length+' 关　<span>金色可选</span> · <b>青色已走</b></div>';
+ r.paths.forEach((nodes,i)=>{
+  const selected=r.trail?.[i]??nodes.findIndex(v=>v.key===r.route[i]);
+  html+='<div class="trailRow"><small>'+String(i+1).padStart(2,'0')+'</small>';
+  nodes.forEach(({key},k)=>{
+   const open=i===r.floor&&selected<0&&legalNodes(r).includes(k);
+   const f=FOES[key],text=key==='boss'?foeName(r,key):name[key];
+   html+='<span class="'+(selected===k?'visited':open?'choiceNow':i<=r.floor?'muted':'')+'">'+icon(f?(key==='boss'?'crown':'sword'):EVENTS[key][2])+text+'</span>';
+  });
+  html+='</div>';
+  if(i===r.paths.length-1)return;
+  html+='<svg class="links" viewBox="0 0 100 14" preserveAspectRatio="none">';
+  nodes.forEach((node,k)=>{
+   for(const j of node.next||r.paths[i+1].map((_,j)=>j)){
+    const live=selected===k&&(r.trail?.[i+1]==null||r.trail[i+1]===j);
+    html+='<line vector-effect="non-scaling-stroke" x1="'+centerX(i,k)+'" y1="0" x2="'+centerX(i+1,j)+'" y2="14" stroke="'+(live?'#77d6ac':'#907b51')+'" stroke-width="'+(live?2:1.2)+'"/>';
+   }
+  });
+  html+='</svg>';
+ });
+ return html+'</div>';
+}
+function routePreview(r,j){
+ if(legalNodes(r).length<2||!r.ways)return '';
+ const names=[];let i=r.floor;
+ while(names.length<2&&i<r.paths.length-1){
+  const edges=r.paths[i][j].next;
+  if(edges.length!==1){names.push('岔路');break}
+  j=edges[0];const k=r.paths[++i][j].key;
+  names.push(foeName(r,k)||EVENTS[k][0]);
+ }
+ return names.length?'<small class="ahead">前方 · '+names.join(' → ')+'</small>':'';
 }
 function routeChoices(r){
- const pre=r.floor===0;
+ const pre=r.floor===0&&tier(r)===1;
  const heading=pre?'本次起手招式':'随身招式';
  return '<div class="row"><h3>'+icon('cards')+heading+'</h3>'+(pre?'<button class="soft" data-act="roll" '+(r.mulligan?'':'disabled')+'>'+icon('dice')+(r.mulligan?'换一批 · 1':'已换牌')+'</button>':'<button class="soft" data-do="bag">查看详情</button>')+'</div>'+
  (pre?'<div class="shortList">'+r.kit.map(i=>skillRow(i)).join('')+'</div>':'<div class="chips">'+r.kit.map(i=>'<span>'+skillPic(i)+SKILLS[i][0]+'</span>').join('')+'</div>')+
- '<h3>'+icon('tower')+(r.floor===8?'登顶之战':pre?'第一战':'选择去处')+'</h3>'+
+ '<h3>'+icon('tower')+(r.floor===r.paths.length-1?'首领战':pre?'第一战':'选择去处')+'</h3>'+
  r.paths[r.floor].map(({key,skills},j)=>{
+  if(!legalNodes(r).includes(j))return '';
   const f=FOES[key],e=EVENTS[key];
-  const tag=f?f.grade+' · '+f.name:e[0],desc=f?(skills.length?'明牌 · '+skills.map(i=>SKILLS[i][0]).join('、'):'只会下棋，没有技能'):e[1];
-  return '<div class="choice"><button data-node="'+j+'">'+(f?avatar(f.face,2):'<span class="nodeIcon">'+icon(e[2])+'</span>')+
-  '<span><strong>'+tag+'</strong><small>'+desc+'</small>'+(f?'<small class="earn">'+(f.coins?f.coins+' 铜钱 · ':'')+f.xp+' 经验</small>':'')+'</span><b>'+(f?'迎战':'进入')+icon('arrow')+'</b></button>'+(f&&skills.length?'<button data-view="'+j+'">'+icon('eye')+' 查看对手招式</button>':'')+'</div>';
- }).join('')+'<small>'+(pre?'每战恢复所有招式。输棋扣一条命，可原地再战。':'本层只能走一条路。')+'</small>';
+  const tag=f?f.grade+' · '+foeName(r,key):e[0],desc=f?(skills.length?'明牌 · '+skills.map(i=>SKILLS[i][0]).join('、'):'只会下棋，没有技能'):e[1];
+  return '<div class="choice"><button data-node="'+j+'">'+(f?avatar(f.face,2):pic(({rest:60,chest:61,shop:62,relic:53})[key]))+
+  '<span><strong>'+tag+'</strong><small>'+desc+'</small>'+routePreview(r,j)+(f?'<small class="earn">'+(key==='boss'&&tier(r)<3?'35 铜钱 · ':f.coins?f.coins+' 铜钱 · ':'')+f.xp+' 基础经验</small>':'')+'</span><b>'+(f?'迎战':'进入')+icon('arrow')+'</b></button>'+(f&&skills.length?'<button data-view="'+j+'">'+icon('eye')+' 查看对手招式</button>':'')+'</div>';
+ }).join('')+'<small>'+(pre?'每战恢复所有招式。输棋扣一条命，可原地再战。':'根据地图连线选择下一关，战斗另计表现经验。')+'</small>';
 }
 function eventView(r){
  if(r.phase==='shop'||r.phase==='chest'){
   const clean=distinctStock(r,r.offer);
   if(clean.length!==r.offer?.length)r.offer=makeOffer(G);
  }
+ const freshRelic=relicPool.some(k=>!r.items.includes(k)&&!r.relics?.includes(k));
  const shop=r.phase==='shop',rest=r.phase==='rest',learn=shop||r.phase==='chest';
- return '<div class="row"><h3>'+icon(EVENTS[r.phase][2])+EVENTS[r.phase][0]+'</h3>'+(shop?'<button class="soft" data-act="refresh" '+(!r.refresh||r.coins<8?'disabled':'')+'>'+icon('dice')+(r.refresh?'刷新 · 8 铜钱':'已刷新')+'</button>':'')+'</div>'+
- '<p>'+(learn&&!r.offer.length?'本次可用的新招式已领完，可直接离开。':learn?(shop?'选购一招，或留下铜钱继续登塔。':'任选一招带走，也可将宝箱折成铜钱。'):'选一项带走，宝物在本次登塔中持续生效。')+'</p><div class="stack">'+
+ return '<div class="row"><h3>'+icon(EVENTS[r.phase][2])+EVENTS[r.phase][0]+'</h3>'+(!learn?'<button class="soft" data-act="relicRoll" '+(r.coins<8||!freshRelic?'disabled':'')+'>'+icon('dice')+(freshRelic?'刷新 · 8 铜钱':'无新宝物')+'</button>':shop?'<button class="soft" data-act="refresh" '+(!r.refresh||r.coins<8?'disabled':'')+'>'+icon('dice')+(r.refresh?'刷新 · 8 铜钱':'已刷新')+'</button>':'')+'</div>'+
+ '<p>'+(learn&&!r.offer.length?'本次可用的新招式已领完，可直接离开。':learn?(shop?'选购一招，或留下铜钱继续登塔。':'任选一招带走，也可将宝箱折成铜钱。'):!r.relics.length?'宝物已集齐，可离开。':'选一项带走，宝物在本次登塔中持续生效。')+'</p><div class="stack">'+
  (learn?r.offer.map(i=>{
   const fee=shop?shopCost(i):0;
   return '<button class="opt line" data-act="learn" data-val="'+i+'" '+(r.coins<fee?'disabled':'')+'>'+skillPic(i)+'<span><strong>'+SKILLS[i][0]+' · '+priceOf(G,i)+' 能量</strong><small>'+desc(G,i)+'</small></span><b>'+(shop?coins(fee):'习得')+'</b></button>';
- }).join(''):(rest?'<button class="opt line" data-act="heal" '+(r.hp>=r.max?'disabled':'')+'>'+pic(15)+'<span><strong>再续一杯</strong><small>'+(r.hp>=r.max?'生命已满':'恢复 1 条命')+'</small></span></button>':'')+
- r.relics.map(k=>'<button class="opt line" data-act="take" data-val="'+k+'">'+pic(RELICS[k][2])+'<span><strong>'+RELICS[k][0]+'</strong><small>'+RELICS[k][1]+'</small></span>'+icon('arrow')+'</button>').join(''))+
+ }).join(''):(rest?'<button class="opt line" data-act="heal" '+(r.hp>=r.max?'disabled':'')+'>'+pic(60)+'<span><strong>再续一杯</strong><small>'+(r.hp>=r.max?'生命已满':'恢复 1 条命')+'</small></span></button>':'')+
+ r.relics.map(k=>'<button class="opt line" data-act="take" data-val="'+k+'">'+relicPic(k)+'<span><strong>'+RELICS[k][0]+'</strong><small>'+RELICS[k][1]+'</small></span>'+icon('arrow')+'</button>').join(''))+
  '</div><button class="soft leave" data-act="skip">'+(shop?'不买了，离开':rest?'跳过休整':'跳过，获得 12 铜钱')+icon('arrow')+'</button>';
 }
 function routeView(){
  const r=G.run;
- $('route').innerHTML='<div class="routeHeader"><h2>'+icon('tower')+' 奇妙爬塔 <small>第 '+(r.floor+1)+' / 9 层</small></h2>'+resources()+'</div><div class="travel"><aside class="panel"><div class="row"><h3>登塔路线</h3><small>已胜 '+r.wins+' / 5</small></div>'+road()+'<div class="row"><small>本次所得 · '+r.xp+' 经验</small><button data-do="fresh">'+icon('restart')+'重开</button></div></aside><section class="panel">'+(r.phase==='map'?routeChoices(r):eventView(r))+'</section></div><button class="soft mobileRoad" data-do="journey">'+icon('tower')+' 查看路线 · 已胜 '+r.wins+' / 5</button>';
+ $('route').innerHTML='<div class="routeHeader"><h2>'+icon('tower')+' 奇妙爬塔 <small>'+tier(r)+' / 3 层 · '+(r.floor+1)+' / '+r.paths.length+' 关</small></h2>'+resources()+'</div><div class="travel"><aside class="panel"><div class="row"><h3>登塔路线</h3><small>已胜 '+r.wins+' 战</small></div>'+road()+'<div class="row"><small>已入账 · '+r.xp+' 经验</small><button data-do="fresh">'+icon('restart')+'重开</button></div></aside><section class="panel">'+(r.phase==='map'?routeChoices(r):eventView(r))+'</section></div><button class="soft mobileRoad" data-do="journey">'+icon('tower')+' 查看路线 · '+tier(r)+' / 3 层 · '+(r.ways||'多')+' 条路线</button>';
 }
 function showBag(){
  if(!tower(G))return;
  const r=G.run;
- openBox('bag','随身行囊','<p>'+r.hp+' / '+r.max+' 条命 · '+r.coins+' 铜钱 · 本次获得 '+r.xp+' 经验</p><h3>招式 · 每战恢复</h3><div class="stack">'+r.kit.map(i=>skillRow(i)).join('')+'</div><h3>宝物 · 持续生效</h3><div class="stack">'+(r.items.map(k=>relicView(k)).join('')||'<p>前往藏珍阁或山间茶馆寻找宝物。</p>')+'</div>');
+ openBox('bag','随身行囊','<p>'+r.hp+' / '+r.max+' 条命 · '+r.coins+' 铜钱 · 本次获得 '+r.xp+' 经验</p><h3>招式 · 每战恢复</h3><div class="stack">'+r.kit.map(i=>skillRow(i)).join('')+'</div><h3>宝物 · 持续生效</h3><div class="stack">'+(r.items.map(k=>relicView(k)).join('')||'<p>前往藏宝阁或山间茶馆寻找宝物。</p>')+'</div>');
 }
 function previewEnemy(j){
  if(!tower(G))return;
@@ -1694,16 +1821,16 @@ function previewEnemy(j){
 }
 function foeInfo(key,skills,live=false){
  const f=FOES[key],boss=key==='boss',a=G.ps[2];
- openBox('enemy',f.name+' · '+f.grade,'<p>棋力 · '+LEVELS[f.level]+(live?'　当前能量 '+a.e+' / 8':'')+'</p><p>'+
+ openBox('enemy',foeName(G.run,key)+' · '+f.grade,'<p>棋力 · '+LEVELS[f.level]+(live?'　当前能量 '+a.e+' / 8':'')+'</p><p>'+
  (!skills.length?'这位小童只会普通落子。':'对手第 '+(boss?4:3)+' 次行动起可施法，两次施法之间至少普通落子两次。免死金牌会留在手中，其他招式限用一次。')+
  (key==='mid'?'开局随机封锁两点。':['fire','moon'].includes(key)?'开局随机封锁五点。':'')+'</p><div class="relicopts">'+skills.map(i=>'<div class="'+(live&&!a.hand.includes(i)?'consumed':'')+'">'+skillRow(i)+'</div>').join('')+'</div>'+(live&&skills.length?'<p>暗色为已用招式。</p>':''));
 }
 function towerResult(){
- const r=G.run,over=r.phase==='over',win=G.winner===1,clear=r.wins===5;
+ const r=G.run,over=r.phase==='over',win=G.winner===1,clear=cleared(r);
  const title=clear?'登顶成功！':!r.hp?'本次旅程结束':win?'击败了'+towerName(G):G.winner===0?'平局，再来一盘':'惜败，失去一条命';
- const msg=over?'本次共赢下 '+r.wins+' 战，获得 '+r.xp+' 经验。解锁与经验会保留。':win?'带着全部招式，继续前往第 '+(r.floor+2)+' 层。':'招式和宝物全部保留。重试时额外获得 '+Math.min(2,r.attempt)+' 点初始能量。';
- openBox('result',title,'<div class="line resultInfo">'+hpView(G)+'<span>+'+G.gained.xp+' 经验'+(G.gained.coins?'　+'+G.gained.coins+' 铜钱':'')+(G.healed?'　+1 条命':'')+'</span></div>'+(G.cashout?'<p class="summary">通关结余 '+G.cashout.coins+' 铜钱，折合 '+G.cashout.xp+' 经验（已计入）</p>':'')+'<p class="flavor">'+msg+'</p><p>'+titleOf(G)+' · 共 '+handsPlayed(G)+' 手 · 我方施法 '+G.ps[1].casts+' 次</p>'+
- '<div class="dialogActions">'+(over?'<button data-do="shop">局外商店</button><button class="primary" data-do="fresh">重新爬塔</button>':'<button data-do="close">查看棋盘</button><button class="primary" data-do="'+(win?'advance':'retry')+'">'+(win?'继续登塔':'再战本层')+'</button>')+'</div><button class="minor" data-do="mode">返回大厅</button>');
+ const msg=over?'本次共赢下 '+r.wins+' 战，获得 '+r.xp+' 经验。解锁与经验会保留。':win?'带着全部招式与宝物，前往第 '+(r.foe==='boss'?(tier(r)+1)+' 层':(r.floor+2)+' 关')+'。':'招式和宝物全部保留。重试时额外获得 '+Math.min(2,r.attempt)+' 点初始能量。';
+ openBox('result',title,'<div class="line resultInfo">'+hpView(G)+'<span>+'+G.gained.xp+' 经验'+(G.merit?'（含表现 '+G.merit+'）':'')+(G.gained.coins?'　+'+G.gained.coins+' 铜钱':'')+(G.healed?'　+1 条命':'')+'</span></div>'+(G.merit?'<p class="flavor">表现经验已入账 · 行动 +'+Math.min(6,Math.floor(G.ps[1].moves/2))+' · 施法 +'+Math.min(3,G.ps[1].casts)+' · 连子 +'+(G.merit-Math.min(6,Math.floor(G.ps[1].moves/2))-Math.min(3,G.ps[1].casts))+'</p>':'')+(G.cashout?'<p class="summary">通关结余 '+G.cashout.coins+' 铜钱，折合 '+G.cashout.xp+' 经验（已计入）</p>':'')+'<p class="flavor">'+msg+'</p><p>'+titleOf(G)+' · 共 '+handsPlayed(G)+' 手 · 我方施法 '+G.ps[1].casts+' 次</p>'+
+ '<div class="dialogActions">'+(over?'<button data-do="shop">局外商店</button><button class="primary" data-do="fresh">重新爬塔</button>':'<button data-do="close">查看棋盘</button><button class="primary" data-do="'+(win?'advance':'retry')+'">'+(win?'继续登塔':'再战本关')+'</button>')+'</div><button class="minor" data-do="mode">返回大厅</button>');
 }
 
 function showShop(message=''){
@@ -1711,7 +1838,7 @@ function showShop(message=''){
  const item=(art,name,detail,k,cost,got)=>'<div class="opt line">'+art+'<span><strong>'+name+'</strong><small>'+detail+'</small></span><button class="soft" data-buy="'+k+'" '+(got||m.xp<cost?'disabled':'')+'>'+(got?'已解锁':cost+' 经验')+'</button></div>';
  openBox('shop','局外商店','<div class="account"><b>等级 '+level()+'</b><span>可用 <strong>'+m.xp+'</strong> 经验</span></div><div class="meter"><i style="width:'+m.total%100+'%"></i></div><p>累计 '+m.total+' 经验，距升级还差 '+(100-m.total%100)+'。消费经验不会降级。</p>'+
  (typeof message==='string'&&message?'<p class="flavor" role="status">'+message+'</p>':'')+
- '<h3>初始生命 · '+m.max+' / 5</h3>'+item(pic(15),m.max<5?'第 '+(m.max+1)+' 条命':'生命已满级','下次新开爬塔时生效','life',lifeCost,m.max>=5)+
+ '<h3>初始生命 · '+m.max+' / 5</h3>'+item(pic(59),m.max<5?'第 '+(m.max+1)+' 条命':'生命已满级','下次新开爬塔时生效','life',lifeCost,m.max>=5)+
  '<h3>爬塔招式 · '+m.unlocked.length+' / 6</h3><p>用爬塔赚来的经验永久解锁。新招有机会出现在之后的宝箱和商店中，普通对战不受影响。</p><div class="stack" style="margin-top:12px">'+
  Object.entries(UNLOCKS).map(([k,c])=>item(skillPic(+k),SKILLS[k][0]+' · '+SKILLS[k][1]+' 能量',SKILLS[k][2],k,c,m.unlocked.includes(+k))).join('')+'</div><button class="minor" data-do="close">返回</button>');
 }
@@ -1728,14 +1855,14 @@ function buy(k){
 
 function showJourney(){
  if(tower(G)){
-  openBox('map','登塔路线',resources()+road()+ (G.run.foe?'<button class="minor" data-do="enemy">查看本层对手</button>':''));
+  openBox('map','登塔路线',resources()+road()+ (G.run.foe?'<button class="minor" data-do="enemy">查看本关对手</button>':''));
   return;
  }
- openBox('journey','江湖路线','<p class="flavor">三条命连闯五关，每过一关选择一件宝物，直至击败棋圣。</p><div class="stack">'+STAGES.map(([l,n,d,h,txt],i)=>'<div class="opt line '+(i===G.run.step?'picked':'')+'">'+avatar(i+1,2)+'<span><strong>'+NUM[i]+' · '+l+'　'+n+'</strong><small>'+LEVELS[d]+' · '+txt+'</small></span></div>').join('')+'</div>');
+
 }
 function showStats(){
  const s=data.stats,nums=(a,b)=>'<div class="nums">'+a.map((v,i)=>'<div><strong>'+v+'</strong><small>'+b[i]+'</small></div>').join('')+'</div>';
- openBox('stats','生涯战绩','<h3>奇妙爬塔</h3>'+nums([data.meta.best+'/5',data.meta.clears,data.meta.total],['最多胜场','成功登顶','累计经验'])+'<h3>江湖闯关</h3>'+nums([s.best+'/5',s.clears,s.runs],['最多过关','成功通关','已结束挑战'])+'<h3>全部模式</h3>'+nums([s.black,s.white,s.draw],['黑方获胜','白方获胜','平局'])+'<div class="summary">累计对局 '+s.games+' 局　·　双方施法 '+s.skills+' 次'+(s.skills>=10?'<br>已达成「法术学徒」':'')+'</div><p>'+(memoryOK?'各模式自动保存在本机。换设备前请点「存档与同步」，确认已上传或导出备份。':'浏览器未允许本地存储，关闭页面后进度会丢失。')+'</p>');
+ openBox('stats','生涯战绩','<h3>奇妙爬塔</h3>'+nums([data.meta.best,data.meta.clears,data.meta.total],['最多胜场','成功登顶','累计经验'])+'<h3>全部模式</h3>'+nums([s.black,s.white,s.draw],['黑方获胜','白方获胜','平局'])+'<div class="summary">累计对局 '+s.games+' 局　·　双方施法 '+s.skills+' 次'+(s.skills>=10?'<br>已达成「法术学徒」':'')+'</div><p>'+(memoryOK?'各模式自动保存在本机。换设备前请点「存档与同步」，确认已上传或导出备份。':'浏览器未允许本地存储，关闭页面后进度会丢失。')+'</p>');
 }
 const bookIds=g=>tower(g)?ALL_IDS:IDS.filter(i=>g.mode!==6||i!==9&&i!==14);
 function showHelp(){
@@ -1744,24 +1871,22 @@ function showHelp(){
  const intro='<p>黑方先手。横、竖或斜线连成至少五子获胜，无禁手。棋盘填满无人获胜即为平局。</p>';
  const section=(h,p)=>'<h3>'+h+'</h3><p>'+p+'</p>';
  const dark=section('技能竞技 · 技能人机','各自随机抽 5 张牌，首手前可换一批。满 8 能量时，连续普通落子 4 手额外抽 1 张，此后每 2 手再抽 1 张。施法后重新计数。额外补牌与常规抽牌独立。免死金牌可反复使用，力拔山兮未命中时留牌，其他牌用完弃掉。每行动 5 次补 1 张。双方起手各有一张强牌，自己的第 4 次行动起才能使用。双方手牌保密，已出过的招式可在战报中查看。同屏时请在换人后再查看手牌。');
- const climb=section('奇妙爬塔','共九层，赢下五战即可登顶。起手随机 4 招，第一战前可换一批。一般招式每战限用一次，临时借来的招式只在当局有效。再来一遍遇到已持有招式时改抽一张基础牌。对手技能随机且公开，重试重抽。普通怪随机封 2 点，精英随机封 5 点。免死金牌会保留。满能连续普通落子 4 手借 1 张牌，此后每 2 手再借 1 张，施法重置。')+
- '<p>观众救场 · 每行动 12 次，回复 2 点能量，从「策反大师」「影分身」「拆东补西」中随机借一招。若三招都在手里，就只回能量。</p><p>输棋扣一条命，平局不扣命。可原地再战，初始能量每次增加 1 点，最多加 2 点。每战能悔棋一次。获胜得经验，正常落败且已行动至少 5 手也得 5 经验，认输无奖励。</p>'+
- '<p>登顶后每 5 枚剩余铜钱折合 1 点局外经验。每层选一条路。宝箱和商店随机给出三招，可选一招或跳过。铜钱只供本次登塔使用。经验可在局外商店解锁新招和初始生命，累计每 100 经验升一级。</p>';
- const old=['每局随机抽 4 张，起手可重抽一次，每行动 4 次补一张。三条命连闯五关，胜利选宝物，失败保留宝物再战。每局可悔棋一次。','两人同屏对弈，轮流落子。','你执黑先手，可选择电脑难度。输棋后可在结算框或棋盘下悔棋，撤回最后一轮。','两人同屏轮流行动，免死金牌会留在手中，其他招式限用一次。','你执黑先手，双方免死金牌会留在手中，其他招式限用一次。','','无限能量，不含高利贷和现学现卖。免死金牌可反复用，其他技能施法后再行动 3 次可重用。'];
+ const climb=section('奇妙爬塔','三层地图，每层 9–11 关，3–5 条路线。顺着连线前进，击败第三层首领登顶。茶馆和藏宝阁可花 8 铜钱换宝物。起手随机 4 招，第一战前可换一批。一般招式每战限用一次，临时借来的招式只在当局有效。再来一遍遇到已持有招式时改抽一张基础牌。对手技能随机且公开，重试重抽。普通怪随机封 2 点，精英随机封 5 点。免死金牌会保留。满能连续普通落子 4 手借 1 张牌，此后每 2 手再借 1 张，施法重置。')+
+ '<p>观众救场 · 每行动 12 次，回复 2 点能量，从「策反大师」「影分身」「拆东补西」中随机借一招。若三招都在手里，就只回能量。</p><p>输棋扣一条命，平局不扣命。可原地再战，初始能量每次增加 1 点，最多加 2 点。每战能悔棋一次。每战根据胜负、施法和棋局表现发经验，直接计入局外商店。主动认输不计。</p>'+
+ '<p>登顶后每 5 枚剩余铜钱折合 1 点局外经验。岔路处可选择去向。宝箱和商店随机给出三招，可选一招或跳过。铜钱只供本次登塔使用。经验可在局外商店解锁新招和初始生命，累计每 100 经验升一级。</p>';
+ const old=['','两人同屏对弈，轮流落子。','你执黑先手，可选择电脑难度。输棋后可在结算框或棋盘下悔棋，撤回最后一轮。','两人同屏轮流行动，免死金牌会留在手中，其他招式限用一次。','你执黑先手，双方免死金牌会留在手中，其他招式限用一次。','','无限能量，不含高利贷和现学现卖。免死金牌可反复用，其他技能施法后再行动 3 次可重用。'];
  const details=game?(tower(G)?climb:duel(G)?dark:section(MODES[m][0],old[m]+(supportsPool(m)?(G.limited?'双方各随机获得 5 招，不补牌。':'双方均可使用全部招式。'):''))):dark+climb;
  const index=g=>{const ids=bookIds(g);return '<details><summary>'+MODES[g.mode][0]+' · 技能图鉴 · '+ids.length+' 招</summary><div class="stack">'+ids.map(i=>skillRow(i,g,true)).join('')+'</div></details>'};
- openBox('help','玩法说明',intro+details+(!game||!plain(G)?section('落子与施法','一回合可落一子或施放一招。现学现卖会立即施放对手最近用的招式，按该招选点，只支付现学现卖的费用，不额外落子。对手未施法时改用飞沙走石。点击技能，按提示在棋盘选点，再点技能或按 Esc 取消。红金圈是策反标记，下一次轮到施法方时生效，可移走或保护解除。金色叉号是飞沙走石的临时封锁。青色单圈代表普通保护，青色双圈代表免死金牌，可抵挡天降正义。选技能时黄色圈提示可选目标。方形路障不可落子。乾坤大挪移可移动双方棋子，包括保护棋，异色可交换，同色不可交换。高利贷借能后仍可落子或施放技能。若同时连五，施法方获胜。')+(m===6?'':'<p>闪电数字为能量消耗。通常初始 3 点，交接回合时接手方恢复 1 点，最多 8 点。禁言时只能普通落子。</p>')+(game?index(G):index({mode:5})+index({mode:7})):'')+
- section('好友联机','房主建房，把邀请链接或 7 位房间码发给好友。联机局不允许悔棋。两人同意再战后自动换先手。返回大厅会断开连接，先由房主重连房间，好友再用原设备重连。')+section('进度与操作','点顶部「返回大厅」保存离开。大厅列出未完成的进度，可直接继续或重新开始。七种玩法各有一个存档。手机先点交叉点预览，再点同一点确认。点别处改选，按「取消预览」清除。多步技能逐点确认。鼠标单击落子，也可用方向键移动，回车落子。经典人机落败时可以在结算面板悔棋，撤销本次负场。换设备可用「存档与同步」迁移进度。')+'<hr><small>技能五子棋 · 不讲武德　V5.2　松月棋社</small>');
+ openBox('help','玩法说明',intro+details+(!game||!plain(G)?section('落子与施法','双方各行动一手为一个回合。技能竞技和技能人机每方每局一次破招，3 能量解策反、5 能量挡力拔山兮，不足部分用后续回能偿还。破招和高利贷都不结束本手。影分身两枚虚影只占位，下一次轮到施法者时成真。连落多子只算一手。现学现卖会立即施放对手最近用的招式，按该招选点，只支付现学现卖的费用，不额外落子。对手未施法时改用飞沙走石。点击技能，按提示在棋盘选点，再点技能或按 Esc 取消。红金圈是策反标记，下一次轮到施法方时生效，可移走或保护解除。金色叉号是飞沙走石的临时封锁。青色单圈代表普通保护，青色双圈代表免死金牌，可抵挡天降正义。选技能时黄色圈提示可选目标。方形路障不可落子。乾坤大挪移可移动双方棋子，包括保护棋，异色可交换，同色不可交换。高利贷借能后仍可落子或施放技能。若同时连五，施法方获胜。')+(m===6?'':'<p>闪电数字为能量消耗。通常初始 3 点，换手时接手方恢复 1 点，最多 8 点。禁言时只能普通落子。</p>')+(game?index(G):index({mode:5})+index({mode:7})):'')+
+ section('好友联机','房主建房，把邀请链接或 7 位房间码发给好友。联机局不允许悔棋。两人同意再战后自动换先手。返回大厅会断开连接，先由房主重连房间，好友再用原设备重连。')+section('进度与操作','点顶部「返回大厅」保存离开。大厅列出未完成的进度，可直接继续或重新开始。六种玩法各有一个存档。手机先点交叉点预览，再点同一点确认。点别处改选，按「取消预览」清除。多步技能逐点确认。鼠标单击落子，也可用方向键移动，回车落子。经典人机落败时可以在结算面板悔棋，撤销本次负场。换设备可用「存档与同步」迁移进度。')+'<hr><small>技能五子棋 · 不讲武德　V6.0　松月棋社</small>');
 }
 function showEnemy(){
  if(tower(G)&&G.run.foe)return foeInfo(G.run.foe,G.run.enemy,true);
- if(!legacy(G))return;
- const a=G.ps[2];
- openBox('enemy',STAGES[G.run.step][1]+' · 手牌','<p>'+LEVELS[G.level]+' · 当前能量 '+a.e+' / 8</p><div class="stack" style="margin-top:14px">'+(a.hand.map(i=>skillRow(i)).join('')||'<p>暂时没有手牌。</p>')+'</div>');
+
 }
 
 // 房间信令只负责找到对手。只同步公开棋步，两端分别持有自己的暗牌和抽牌序列。
-const NETGAME='gomoku',ISGO=NETGAME==='go',VERSION='qipan-11-'+NETGAME;
+const NETGAME='gomoku',ISGO=NETGAME==='go',VERSION='qipan-12-'+NETGAME;
 let link=null,roomMode=5,roomSize=9,peerLoading=null;
 const codes='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const freshCode=(length=7)=>Array.from(crypto.getRandomValues(new Uint8Array(length)),v=>codes[v%32]).join('');
@@ -1918,7 +2043,7 @@ function showMatch(ctx,g){
 }
 function remoteMove(g,m){
  const q=3-g.net.my;
- if(!m||g.turn!==q||!Number.isInteger(m.i)||m.i< (ISGO?-2:-1)||m.i>=0&&!IDS.includes(m.i)||!Array.isArray(m.a)||m.a.length>3||m.a.some(k=>!Number.isInteger(k)||k<0||k>=g.b.length))return false;
+ if(!m||g.turn!==q||!Number.isInteger(m.i)||m.i< -3||m.i>=0&&!IDS.includes(m.i)||!Array.isArray(m.a)||m.a.length>3||m.a.some(k=>!Number.isInteger(k)||k<0||k>=g.b.length))return false;
  const opp=g.ps[q];
  if(duel(g)&&m.i>=0)opp.hand=[m.i];
  const ok=move(g,m.i,m.a);
@@ -1971,7 +2096,7 @@ function netReceive(ctx,m){
   clearPick();tone(630,.12);
   if(m.e.i>=0){data.stats.skills++;castNotice(3-G.net.my,m.e.i)}
   if(G.effects.length&&!activeFX())showLastPoint(true);
-  if(G.winner!==null){if(dlg.open)closeBox();endEvent(before,m.e.a)}else{render();save();playScene(before,m.e.a)}
+  if(G.winner!==null){if(dlg.open)closeBox();endEvent(before,m.e.a)}else{render();save();playScene(before,m.e.a);if(G.crisis&&!waiting(G))counterPrompt()}
  }else if(m.t==='again'&&G.winner!==null){
   ctx.other=true;
   if(ctx.host&&ctx.ready)return startRematch();
@@ -2106,14 +2231,16 @@ const commands={
  undoLoss:undo,
  direct:manualMenu,makeOffer:()=>directStart(true),pasteOffer:acceptInvitation,answerInvite:()=>directStart(false),copyLong,acceptReply,directAgain:()=>directStart(true,true),
  online:()=>netMenu(),host:()=>enterOnline(true,freshCode()),join:()=>enterOnline(false,$('roomInput').value.trim().toUpperCase()),copyInvite:copyRoom,reconnect:resumeRoom,again:agreeAgain,
+ counter:counterPrompt,breakHit:()=>{if(modalKind==='reaction'){closeBox();execute(-2,[])}},
+ yieldHit:()=>{if(modalKind==='reaction'&&G.crisis){closeBox();execute(-3,[])}},
  close:closeBox,
  confirm:()=>{const fn=decision;closeBox();if(fn)fn()},
  mode:goHome,shop:showShop,bag:showBag,cover:toggleHand,advance:()=>{if(tower(G)&&G.run.phase==='result'&&G.winner===1){closeBox();advance()}},new:()=>startNew(chosen,difficulty,limited),
  continue:()=>{let slot=data.slots[chosen];if(ongoing(slot?.g))begin(slot.g,slot.prev)},
  journey:showJourney,enemy:showEnemy,result:results,
- retry:()=>{let next=nextStage(G);if(next){closeBox();begin(next)}},
+ retry:()=>{if(!tower(G))return;let next=retryBattle(G);if(next){closeBox();begin(next)}},
  fresh:()=>startNew(G.mode,G.level,G.limited),
- forfeit:()=>confirmBox('本局认输？','将扣除 1 条命。'+(G.run.hp===1?'这是最后一条命，本次闯关会结束。':'可以保留已获得的招式和宝物，重试本关。'),'确认认输',()=>{
+ forfeit:()=>confirmBox('本局认输？','将扣除 1 条命。'+(G.run.hp===1?'这是最后一条命，本次爬塔会结束。':'可以保留已获得的招式和宝物，重试本关。'),'确认认输',()=>{
   clearTimeout(timer);clearPick();G.log.unshift({p:1,text:'认输',address:'',skill:-1});settle(G,2);endEvent()
  },true)
 };
@@ -2143,7 +2270,6 @@ document.addEventListener('click',e=>{
  else if('pool' in d){limited=d.pool==='1';showSetup()}
  else if('level' in d){difficulty=Number(d.level);showSetup()}
  else if('skill' in d)chooseSkill(Number(d.skill));
- else if('prize' in d){const next=nextStage(G,d.prize);if(next){closeBox();begin(next);toast('获得「'+RELICS[d.prize][0]+'」')}}
 });
 dlg.addEventListener('cancel',e=>{e.preventDefault();closeBox()});
 dlg.addEventListener('click',e=>{
@@ -2173,6 +2299,8 @@ function touchChoice(k){
  if(!canAim()||k<0){clearPreview(true);return}
  // Occupied points in Go still inspect liberties on a single tap. Illegal
  // moves must not arm or commit a previous preview.
+ if(G.crisis){counterPrompt();return}
+ if(quietTurn(G)&&performance.now()<waterUntil)return;
  if(!validTarget(G,sel,k,targets)){
   clearPreview(true);act(k);return;
  }
@@ -2329,7 +2457,7 @@ $('undo').onclick=undo;$('restart').onclick=restart;$('cancel').onclick=cancelPi
 $('reroll').onclick=()=>{if(reroll(G)){clearPick();render();save();reveal()}};
 $('resultBtn').onclick=results;
 $('logBtn').onclick=()=>openBox('log','本局战报','<p>'+titleOf(G)+' · 共 '+handsPlayed(G)+' 手</p><div class="stack" style="margin-top:12px">'+entries()+'</div>');
-$('items').onclick=()=>{if(tower(G))return showBag();if(isRun(G))openBox('items','随身宝物','<div class="stack">'+(G.run.items.map(k=>relicView(k)).join('')||'<p>首关获胜后可从三件随机宝物中选一件。宝物在本次闯关中生效，失败重试时保留。</p>')+'</div>')};
+$('items').onclick=()=>{if(tower(G))showBag()};
 window.songGame={
  detach(){window.inkFX?.stop(true);clearTimeout(timer);cancelAI(true);stopLink()},
  safe:()=>view==='hall'&&!dlg.open,
