@@ -1,0 +1,38 @@
+#musicDesk #musicSettings{width:min(306px,90vw);padding:15px;max-height:76vh;max-height:min(76dvh,500px);overflow-y:auto;overscroll-behavior:contain;box-shadow:0 18px 46px #041817aa;gap:10px}
+#musicSettings #musicState,#musicLabel{max-width:100%;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#musicLabel{max-width:7.4em}
+#musicSettings #myMusic{display:block;min-width:0;width:100%;font:inherit;font-size:16px;background:#112c2b;color:#f7e6c0;border-radius:7px;padding:7px 10px;border:1px solid #b1c6ac55}
+#musicSettings .fileButtons{display:flex;gap:8px}
+#musicDesk #musicSettings button{font-size:14px;min-height:36px;height:auto;line-height:1.32;padding:7px}
+#musicDesk #musicSettings #addMusic{flex:1;color:#102c2d;background:#f4d393}
+#musicDesk #musicSettings #delMusic{border:1px solid #f29e82aa;color:#ffbfaa}
+#musicNote{display:block;color:#a7c8bc;line-height:1.45;font:12px/1.5 sans-serif;text-align:left;white-space:normal}
+#musicDesk #musicSettings{grid-template-columns:minmax(0,1fr)}
+#musicDock #musicDesk #musicSettings{left:auto;right:0;transform:none}
+@media(max-width:610px){#musicDock #musicDesk #musicSettings{position:fixed;top:50%;bottom:auto;left:50%;transform:translate(-50%,-50%);z-index:40}}
+#ruleNotice:not([hidden]){position:absolute;left:50%;bottom:6%;transform:translateX(-50%);border:1px solid #f3cf89;background:#083432ee;color:#ffe9b8;border-radius:12px;line-height:1.35;font-size:13px;letter-spacing:0;padding:7px 12px;min-width:max-content;pointer-events:none;z-index:2}
+#wood:has(#tapLabel:not([hidden])) #ruleNotice{visibility:hidden}
+#hall .onlineStrip{padding:8px 9px;background:linear-gradient(110deg,#052523cf,#17433de8);border:1px solid #e6c68566;border-radius:12px}
+#hall .onlineStrip .playNet{background:linear-gradient(#f6dfac,#dbaf69);color:#183433;box-shadow:inset 0 1px 0 #fff8;font-weight:bold}
+#hall .onlineStrip .playNet .ico{color:inherit}
+#hall .onlineStrip .playNet:hover{filter:brightness(1.08)}
+#content .netChoices button{min-height:42px}
+#content .manualEntry{padding:11px 10px;color:#f5d79b;border:1px solid #dfc2816e;border-radius:8px}
+#content .netWide{min-height:42px}
+@media(max-width:430px){#hall .onlineStrip small{font-size:11px}#hall .onlineStrip{gap:5px;margin-bottom:10px}#roomInput{min-width:0;width:100%}#handFoot{flex-wrap:wrap}#musicDesk #musicSettings{max-height:73vh}#ruleNotice:not([hidden]){min-width:0;width:89%;text-align:center;font-size:12px}}
+.onlineQuick{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:12px;margin:22px auto 4px;padding:12px max(7px,2vw);border-block:1px solid #efce8840;width:fit-content}
+.onlineQuick span{font:600 16px var(--serif);letter-spacing:2px;color:#ffe2aa}
+.onlineQuick a{display:inline-flex;min-height:39px;margin:0;align-items:center;justify-content:center;background:#092c2bda;color:#e1efdb;border:1px solid #dcbd786b;padding:8px 15px;border-radius:10px;box-shadow:none;font:15px/1.3 sans-serif;letter-spacing:1px;text-shadow:none}
+.onlineQuick a:before{display:none}
+.onlineQuick a:hover{transform:none;color:#ffe1a8;border-color:#f8cf88}
+#homeImport{cursor:pointer;border:0;border-bottom:1px solid #f9dd9944;background:none;color:#f3d69c;font-size:14px;min-height:36px;letter-spacing:1px;margin-top:4px}
+#musicDesk .fileButtons [hidden],#musicDesk #songFiles[hidden]{display:none!important}
+@media(max-width:490px){.onlineQuick{gap:7px;margin:13px auto 0;padding:8px 0}.onlineQuick span{font-size:14px;letter-spacing:1px}.onlineQuick a{font-size:13px;letter-spacing:0;padding:8px 11px;min-height:39px}.onlineQuick+#handbook{margin-top:7px}main #musicDock{margin-top:13px}}
+@media(max-width:340px){.onlineQuick a{padding:7px 6px}.onlineQuick span{letter-spacing:0}}
+#musicDesk #musicSettings:not([hidden]){display:grid}
+#musicSettings #myMusic{max-width:100%;text-overflow:ellipsis}
+#musicSettings #musicNote{white-space:normal;display:block}
+#musicDesk #musicSettings .fileButtons{min-width:0}
+@media(max-width:520px){
+ .top #musicDesk #musicSettings{position:fixed;top:max(60px,calc(env(safe-area-inset-top) + 48px));left:50%;right:auto;transform:translateX(-50%);width:min(320px,94vw);max-height:calc(100vh - 82px);max-height:calc(100dvh - 82px - env(safe-area-inset-top))}
+}

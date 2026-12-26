@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#091e20"><title>技能五子棋 · 不讲武德 | 松月棋社 V5.3</title>
+<meta name="theme-color" content="#091e20"><title>技能五子棋 · 不讲武德 | 松月棋社 V6.4</title>
 <link rel="preload" as="image" href="./assets/faces-s.webp" media="(max-width:900px),(pointer:coarse) and (max-width:1200px)">
 <link rel="stylesheet" href="./board-v3.css"><style>/* Keep safe areas and tap geometry stable as the browser bars move. */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -131,8 +131,13 @@ button{-webkit-tap-highlight-color:transparent}
 </style><link rel="stylesheet" href="./cloud.css?v=3"><script defer src="./config.js"></script>
 <script defer src="./cloud-core.js"></script>
 <script defer src="./cloud.js?v=3"></script>
-<script defer src="./assets/gomoku-v3.js"></script>
-<script defer src="./music.js?v=3.1"></script>
+<script defer src="./assets/visual.js"></script>
+<script defer src="./assets/ink.js"></script>
+<script defer src="./assets/gomoku-v4.js?v=44"></script>
+<script defer src="./playlist.js"></script>
+<script defer src="./music.js?v=4"></script>
+<link rel="stylesheet" href="./v4.css">
+<link rel="stylesheet" href="./assets/ink.css">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -149,13 +154,13 @@ button{-webkit-tap-highlight-color:transparent}
 <div id="roomInfo" hidden></div><nav class="tools"><button id="shop" aria-label="局外商店" title="局外商店"></button><button id="statsBtn" aria-label="生涯战绩" title="生涯战绩"></button><button id="help" aria-label="玩法说明" title="玩法说明"></button><div id="musicDesk">
 <button type="button" id="musicSwitch" aria-label="播放音乐 · 烟花巷" aria-pressed="false" title="播放音乐 · 烟花巷"><svg class="note" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/><path class="musicCut" d="M3 3 21 21"/></svg></button>
 <button type="button" id="musicMore" aria-controls="musicSettings" aria-expanded="false" aria-label="音乐音量" title="音乐音量"><svg viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 4l5 5 5-5"/></svg></button>
-<div id="musicSettings" hidden><strong id="musicState">烟花巷</strong><div class="songs"><button type="button" id="song0">烟花巷</button><button type="button" id="song1">松间月</button></div><label for="musicVolume">音乐音量 <output id="musicReading" for="musicVolume">80%</output></label><input type="range" id="musicVolume" min="1" max="100" value="80"></div>
+<div id="musicSettings" hidden><strong id="musicState">烟花巷</strong><div class="songs"><button type="button" id="song0">烟花巷</button><button type="button" id="song1">松间月</button></div><select id="myMusic" aria-label="播放曲目"></select><div class="fileButtons"><button type="button" id="addMusic">＋ 导入音乐</button><button type="button" id="delMusic" hidden>移除</button></div><input id="songFiles" type="file" multiple accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac" hidden><small id="musicNote" role="status">只保存在本机浏览器。</small><label for="musicVolume">音乐音量 <output id="musicReading" for="musicVolume">80%</output></label><input type="range" id="musicVolume" min="1" max="100" value="80"></div>
 </div><button id="sound"></button></nav>
 </div></header>
-<div id="cBar"><button id="cloudChip" type="button" title="存档与同步"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 18H6A5 5 0 0 1 5.6 8a6.8 6.8 0 0 1 13.1 1.1A4.5 4.5 0 0 1 18 18h-1M12 21V10m-4 4 4-4 4 4"/></svg><span>存档与同步</span></button></div>
+<div id="cBar"><button id="visualSwitch" role="switch" aria-label="增强特效" aria-checked="true" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3Q10 12 18 13Q10 14 9 23Q8 14 0 13Q8 12 9 3M18 0Q19 5 24 6Q19 7 18 12Q17 7 12 6Q17 5 18 0M20 15L21 18L24 19L21 20L20 23L19 20L16 19L19 18Z"/></svg>特效<i aria-hidden="true"></i><span id="visualState">开</span></button><button id="cloudChip" type="button" title="存档与同步"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 18H6A5 5 0 0 1 5.6 8a6.8 6.8 0 0 1 13.1 1.1A4.5 4.5 0 0 1 18 18h-1M12 21V10m-4 4 4-4 4 4"/></svg><span>存档与同步</span></button></div>
 <section id="hall" hidden></section><section id="route" hidden></section><main id="game" hidden>
 <section id="stage" class="line"></section>
-<section id="wood"><canvas id="board" width="1" height="1" tabindex="0" aria-label="十五路棋盘，触屏点一次预览，再点同一交叉点确认。也可用方向键移动、回车落子"></canvas><div id="tapLabel" role="status" aria-live="polite" hidden></div><div id="fx"></div><button type="button" id="spellNotice" aria-live="assertive" title="关闭技能提示" hidden></button></section>
+<section id="wood"><canvas id="board" width="1" height="1" tabindex="0" aria-label="十五路棋盘，触屏点一次预览，再点同一交叉点确认。也可用方向键移动、回车落子"></canvas><canvas id="inkLayer" width="1" height="1" aria-hidden="true" hidden></canvas><div id="tapLabel" role="status" aria-live="polite" hidden></div><div id="ruleNotice" hidden role="status"></div><div id="fx"></div><button type="button" id="spellNotice" aria-live="assertive" title="关闭技能提示" hidden></button></section>
 <section id="actions" class="line panel"><div id="status" role="status"></div><button id="tapClear" type="button" hidden>取消预览</button><button id="undo"></button><button id="cancel" hidden>取消技能</button><button id="resultBtn" hidden>查看结算</button><div class="midline"></div><button id="restart"></button></section>
 <section id="players" class="panel"></section>
 <section id="hand" class="panel"><button id="forecast" hidden data-do="enemy"></button><div class="line" id="handHead"><h3 id="handTitle"></h3><button id="reroll"></button></div><div id="cards"></div><div id="handFoot" class="line"></div></section>
