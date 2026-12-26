@@ -139,10 +139,10 @@ button{-webkit-tap-highlight-color:transparent}
 <script defer src="./cloud.js?v=500"></script>
 <script defer src="./assets/visual.js"></script>
 <script defer src="./assets/ink.js?v=500"></script>
-<script defer src="./assets/gomoku-v4.js?v=500"></script>
+<script defer src="./assets/gomoku-v4.js?v=530&amp;skill=mountain15"></script>
 <script defer src="./playlist.js"></script>
 <script defer src="./music.js?v=500"></script>
-<link rel="stylesheet" href="./v4.css?v=500">
+<link rel="stylesheet" href="./v4.css?v=520">
 <link rel="stylesheet" href="./assets/ink.css">
 </head>
 <body>
@@ -167,7 +167,7 @@ button{-webkit-tap-highlight-color:transparent}
 <section id="hall" hidden></section><section id="route" hidden></section><main id="game" hidden>
 <section id="stage" class="line"></section>
 <section id="wood"><canvas id="board" width="1" height="1" tabindex="0" aria-label="十五路棋盘，触屏点一次预览，再点同一交叉点确认。也可用方向键移动、回车落子"></canvas><canvas id="inkLayer" width="1" height="1" aria-hidden="true" hidden></canvas><div id="tapLabel" role="status" aria-live="polite" hidden></div><div id="ruleNotice" hidden role="status"></div><div id="fx"></div><button type="button" id="spellNotice" aria-live="assertive" title="关闭技能提示" hidden></button></section>
-<section id="actions" class="line panel"><div id="status" role="status"></div><button id="tapClear" type="button" hidden>取消预览</button><button type="button" id="defend" data-do="counter" hidden>破招</button><button id="undo"></button><button id="cancel" hidden>取消技能</button><button id="resultBtn" hidden>查看结算</button><div class="midline"></div><button id="restart"></button></section>
+<section id="actions" class="line panel"><div id="status" role="status"></div><button id="tapClear" type="button" hidden>取消预览</button><button type="button" id="defend" data-do="counter" hidden>破招</button><button id="undo"></button><button id="cancel" hidden>取消技能</button><button id="climbNext" type="button" hidden>继续爬塔</button><button id="resultBtn" hidden>查看结算</button><div class="midline"></div><button id="restart"></button></section>
 <section id="players" class="panel"></section>
 <section id="hand" class="panel"><button id="forecast" hidden data-do="enemy"></button><div class="line" id="handHead"><h3 id="handTitle"></h3><button id="reroll"></button></div><div id="cards"></div><div id="handFoot" class="line"></div></section>
 <section id="loot" class="line panel"><button id="items"></button><button id="logBtn"></button></section>

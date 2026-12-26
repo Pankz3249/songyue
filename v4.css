@@ -61,3 +61,7 @@ body .minorModes{grid-template-columns:repeat(3,minmax(0,1fr))}
 .choice .ahead{color:#99dbc5;font-size:12px}
 #route .choice .picture{width:48px}
 @media(max-width:490px){#route .routeHeader h2{font-size:20px;letter-spacing:1px}#route .routeHeader h2 small{font-size:13px;letter-spacing:0}#route .choice .picture{width:36px}}
+
+#game #actions #climbNext:not([hidden]){display:inline-flex;align-items:center;justify-content:center;padding:6px 13px;background:linear-gradient(#ffe5a2,#e6b663);color:#133330;border-radius:7px;font-weight:700;min-height:36px}
+#actions:has(#climbNext:not([hidden])) .midline{display:none}
+@media(max-width:500px){#game #actions:has(#climbNext:not([hidden])){gap:6px;flex-wrap:wrap}#game #actions:has(#climbNext:not([hidden])) #status{flex:1 1 68px}}

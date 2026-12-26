@@ -4,6 +4,16 @@ window.SONGYUE_MUSIC = [
 {name:"技能五子棋 (纯享版)", file:"music/技能五子棋 (纯享版) - 陈不凡.mp3"},
 {name:"花火が瞬く夜に", file:"music/花火が瞬く夜に (烟花闪烁的夜晚) - 羽肿.mp3"},
 {name:"Rain after Summer", file:"music/Rain after Summer - 羽肿.mp3"},
+{name:"City", file:"music/City - 羽肿.mp3"},
+{name:"飞雪玉花", file:"music/飞雪玉花 - 魏小涵.mp3"},
+{name:"理想境", file:"music/理想境 (Ideal Realm) - TypeD.mp3"},
+{name:"花火の绚", file:"music/花火の绚 - 夜秋.mp3"},
+
+
+
+
+
+
 
   // {name:"我的第一首曲子", file:"music/song-1.mp3"},
   // {name:"第二首", file:"music/song-2.m4a"},
