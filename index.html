@@ -112,7 +112,7 @@ button,a{touch-action:manipulation}
 <script defer src="./cloud.js?v=3"></script>
 <script defer src="./assets/visual.js"></script>
 <script defer src="./playlist.js"></script>
-<script defer src="./music.js?v=4"></script>
+<script defer src="./music.js?v=413"></script>
 <link rel="stylesheet" href="./v4.css">
 <link rel="stylesheet" href="./assets/ink.css">
 </head>
@@ -135,7 +135,7 @@ button,a{touch-action:manipulation}
 <button type="button" id="musicMore" aria-controls="musicSettings" aria-expanded="false" aria-label="曲库与音量" title="导入音乐与音量"><svg viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 4l5 5 5-5"/></svg></button>
 <div id="musicSettings" hidden><strong id="musicState">烟花巷</strong><div class="songs"><button type="button" id="song0">烟花巷</button><button type="button" id="song1">松间月</button></div><select id="myMusic" aria-label="播放曲目"></select><div class="fileButtons"><button type="button" id="addMusic">＋ 导入音乐</button><button type="button" id="delMusic" hidden>移除</button></div><input id="songFiles" type="file" multiple accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac" hidden><small id="musicNote" role="status">只保存在本机浏览器。</small><label for="musicVolume">音乐音量 <output id="musicReading" for="musicVolume">80%</output></label><input type="range" id="musicVolume" min="1" max="100" value="80"></div>
 </div></div>
-<div id="homeTools"><button id="visualSwitch" role="switch" aria-label="增强特效" aria-checked="true" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3Q10 12 18 13Q10 14 9 23Q8 14 0 13Q8 12 9 3M18 0Q19 5 24 6Q19 7 18 12Q17 7 12 6Q17 5 18 0M20 15L21 18L24 19L21 20L20 23L19 20L16 19L19 18Z"/></svg>特效<i aria-hidden="true"></i><span id="visualState">开</span></button><button type="button" id="homeImport">＋ 导入我的音乐</button></div></main>
+<div id="homeTools"><button id="visualSwitch" role="switch" aria-label="增强特效" aria-checked="true" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3Q10 12 18 13Q10 14 9 23Q8 14 0 13Q8 12 9 3M18 0Q19 5 24 6Q19 7 18 12Q17 7 12 6Q17 5 18 0M20 15L21 18L24 19L21 20L20 23L19 20L16 19L19 18Z"/></svg>特效<i aria-hidden="true"></i><span id="visualState">开</span></button><button type="button" id="homeImport" title="点击选择，或直接拖入音乐文件">＋ 导入我的音乐</button></div><p style="margin:8px 0 0;color:#cfdfd4;font-size:13px">也可直接拖入音乐文件，支持多首</p></main>
 <section hidden id="switchPage" aria-live="polite">
 <div class="dots" aria-hidden="true"><i></i><i></i></div>
 <h2 id="switchTitle">松月棋社</h2><p>正在进入大厅…</p>

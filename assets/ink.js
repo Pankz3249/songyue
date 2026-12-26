@@ -105,7 +105,11 @@ function chip(x,y,r,p,protection){
  const black=p===1,g=c.createRadialGradient(x-r*.35,y-r*.45,1,x,y,r);
  dot(x+3,y+5,r,'#2f100e66');
  dot(x,y,r,stops(g,black?['#747780','#282932','#070810']:['#ffffff','#f9f4e9','#bfab92']));
- if(protection)arc(x,y,r+2,protection===2?gold:jade,5)
+ if(protection){
+  const ring=radius=>{arc(x,y,radius,'#115259',6);arc(x,y,radius,'#78fce7',3)};
+  ring(r+2);
+  if(protection===2&&r>7)ring(r-7)
+ }
 }
 function link(A,B,t,col=gold,bend=0,width=5){
  if(!A||!B)return;
@@ -193,7 +197,7 @@ function meteor(e,t){
  halo(x,y,251,cream,1-norm(u,.07,.35));
  for(const k of e.pieces.keys())if(e.shield[k]===2&&e.pieces[k]){
   const [a,b]=e.center(k);
-  if(abs(X-a)<w/2&&abs(Y-b)<h/2){chip(a,b,e.space*.43,e.pieces[k],2);seal(a,b,49,t*2,gold);star(a+25,b-29,17)}
+  if(abs(X-a)<w/2&&abs(Y-b)<h/2){chip(a,b,e.space*.43,e.pieces[k],2);seal(a,b,49,t*2,jade);star(a+25,b-29,17)}
  }
 }
 function sweep(e,t){
@@ -381,7 +385,7 @@ function reverse(e,t){
   const [u,v]=e.center(k),q=out(norm(t,.06*j,.64+.06*j));
   const X=mix(u,x,q)+sin(q*pi)*90,Y=mix(v,y,q)-sin(q*pi)*116;
   line(X,Y,mix(u,x,q*.94),mix(v,y,q*.94),cyan,6);
-  if(q<1)chip(X,Y,(1-q*.81)*34,e.old?.b[k]||1);
+  if(q<1)chip(X,Y,(1-q*.81)*34,e.old?.b[k]||1,q<.4&&e.old?.shield?.[k]);
   pulse(u,v,t,94,cyan)
  }
  star(x,y,47)
@@ -448,7 +452,7 @@ function flight(e,t,swap=false){
   let a=rev?B:A,b=rev?A:B,col=rev?coral:cyan;
   const f=smooth(norm(t,0,.71)),x=mix(a[0],b[0],f),y=mix(a[1],b[1],f)+(rev?1:-1)*112*sin(pi*f);
   link(a,b,t,col,-94);
-  halo(x,y,90,col,.84);chip(x,y,35,e.old?.b[rev?e.keys[1]:e.keys[0]]||p);pulse(...b,norm(t,.42,1),109,col)
+  halo(x,y,90,col,.84);chip(x,y,35,e.old?.b[e.keys[rev]]||p,e.old?.shield?.[e.keys[rev]]);pulse(...b,norm(t,.42,1),109,col)
  }
 }
 function ban(x,y,t,col){
@@ -481,7 +485,7 @@ function fiveEffect(e,t){
     halo(v,w,135,purple,.99);chip(v,w,34,e.p)
    }
    double(A,B,t,purple,-1);link(B,A,t,jade,-68);break;
-  case 3:flight(e,t);break;
+  case 3:flight(e,t,!!e.old?.b[e.points[1]]);break;
   case 4:frame(x,y,121,121,coral);ward(x,y,t,coral,'止',81);break;
   case 5:flight(e,t,true);break;
   case 6:meteor(e,t);break;

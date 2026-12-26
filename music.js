@@ -6,6 +6,25 @@
  const pref='songyue.music.2';
  let hub;
  try{if(window.parent!==window&&window.parent.location.origin===location.origin)hub=window.parent.songyueHub}catch{}
+ // Local file frames may have opaque origins. Only exchange controls and display data.
+ const local=location.protocol==='file:';
+ if(!hub&&local&&window.parent!==window&&window.name==='songyue-local'){
+  const channel=new MessageChannel(),port=channel.port1;
+  let listen=null,serial=0;
+  const pending=new Map();
+  port.onmessage=({data})=>{
+   if(data.state)listen?.(data.state);
+   if(data.ticket){pending.get(data.ticket)?.(data.result);pending.delete(data.ticket)}
+  };
+  const remote={subscribe(fn){listen=fn;return ()=>{listen=null;port.close()}}};
+  for(const op of ['wake','toggle','volume','select','remove','home'])remote[op]=arg=>port.postMessage({op,arg});
+  remote.add=files=>new Promise(resolve=>{
+   const ticket=++serial;pending.set(ticket,resolve);
+   port.postMessage({op:'add',arg:Array.from(files),ticket});
+  });
+  hub={player:remote,home:remote.home};
+  window.parent.postMessage('songyue-local-ready','*',[channel.port2]);
+ }
  const parentHub=hub;
  function makePlayer(){
   const songs=[{id:0,name:'烟花巷',url:'./Yanhuaxiang.mp3'+(/^https?:$/.test(location.protocol)?'?v=3.1':'')},{id:1,name:'松间月',url:'./Song-Jian-Yue.mp3'}];
@@ -25,6 +44,7 @@
   track.loop=true;track.preload='none';
   let activated=false,wants=false,failed=false,current=null,objectURL='',note='',loaded=false,db=null,revision=0,nonce=0;
   const keep=()=>{try{localStorage.setItem(pref,JSON.stringify(settings))}catch{}};
+  const media=window.navigator?.mediaSession;
   function update(){
    const state={...settings,current,list:songs,note,revision,failed,wants,playing:!track.paused&&!track.ended};
    for(const fn of subscribers)fn(state);
@@ -34,7 +54,7 @@
   }
   function pause(){++nonce;wants=false;bookmark();track.pause();update()}
   function play(explicit=false){
-   if(!current||!settings.enabled||!activated||document.hidden||wants||!track.paused)return;
+   if(!current||!settings.enabled||!activated||(document.hidden&&!explicit)||wants||!track.paused)return;
    if(failed&&!explicit)return;
    if(explicit&&track.error)track.load();
    failed=false;wants=true;update();
@@ -55,6 +75,9 @@
     current=next;settings.track=next.id;
     objectURL=next.blob?URL.createObjectURL(next.blob):'';
     track.src=objectURL||next.url;
+    if(media&&window.MediaMetadata){
+     try{media.metadata=new MediaMetadata({title:next.name,album:'松月棋社'})}catch{}
+    }
     if(old)URL.revokeObjectURL(old);
     try{track.volume=settings.volume/100}catch{}
    }
@@ -99,7 +122,7 @@
     const item={id,name:file.name.replace(/\.[^.]+$/,'')||'我的音乐',blob:file,local:true};
     songs.push(item);added.push(item);revision++;
    }
-   if(!added.length){note=duplicate?'所选曲目已在曲库中。':'请选择可播放的音频文件。';update();return}
+   if(!added.length){note=duplicate?'所选曲目已在曲库中。':'请选择可播放的音频文件。';update();return {message:note}}
    note='已选中 '+added.length+' 首，正在保存…';
    switchTo(added[0].id,true);
    let saved=0;
@@ -109,6 +132,7 @@
     try{await transaction('readwrite',o=>o.put(item));saved++}catch{}
    }
    note=(saved===added.length?'已保存在本机浏览器。':'有 '+(added.length-saved)+' 首仅本页有效，请检查存储空间或浏览器限制。')+(missed||duplicate?' 已跳过 '+(missed+duplicate)+' 个重复或不支持的文件。':'');update();
+   return {count:added.length,title:added[0].name,message:note};
   }
   async function remove(id){
    const item=songs.find(s=>s.id===id);
@@ -126,14 +150,30 @@
   track.addEventListener('playing',()=>{wants=false;failed=false;update()});
   track.addEventListener('pause',()=>{wants=false;update()});
   track.addEventListener('error',()=>{if(track.error){wants=false;failed=true;update()}});
-  document.addEventListener('visibilitychange',()=>document.hidden?pause():play());
+  // A hidden tab can keep playing. Only unload or an explicit pause stops the player.
+  document.addEventListener('visibilitychange',()=>document.hidden?bookmark():play());
+  function setPlaying(on){
+   activated=true;settings.enabled=on;
+   if(on)play(true);else pause();
+   keep();update();
+  }
+  if(media){
+   for(const action of ['play','pause','stop']){
+    try{media.setActionHandler(action,()=>setPlaying(action==='play'))}catch{}
+   }
+  }
   window.addEventListener('pagehide',pause);
   window.addEventListener('pageshow',()=>play());
   if(songs.some(s=>s.id===settings.track))switchTo(settings.track);
   const ready=restore();
   return {
+   // Recover only if the browser interrupted active playback during a view change.
+   checkpoint(){
+    const active=settings.enabled&&(!track.paused||wants),token=nonce;
+    return ()=>{if(active&&token===nonce&&track.paused)play()};
+   },
    select(id){note='';switchTo(id,true)},
-   toggle(){activated=true;if(wants||!track.paused){settings.enabled=false;pause()}else{settings.enabled=true;play(true)}keep();update()},
+   toggle(){setPlaying(!wants&&track.paused)},
    wake(){activated=true;play()},volume,add,remove,subscribe(fn){subscribers.add(fn);update();return ()=>subscribers.delete(fn)}
   };
  }
@@ -164,9 +204,68 @@
   }
   select.value=String(s.track);chosen=s.current;
   remove.hidden=!chosen?.local;
-  $('musicNote').textContent=s.note||'导入仅保存在此浏览器，不上传。';
+  $('musicNote').textContent=s.note||'可直接拖入音乐文件，仅保存在此浏览器。';
  };
  const detach=player.subscribe(renderMusic);
+ // 首页、独立棋局和内嵌棋局各自接收文件，统一交给现有播放器。
+ let notice,hideTimer,dragging=false,submission=0;
+ function clearDrop(){
+  clearTimeout(hideTimer);
+  if(notice)notice.hidden=true;
+  dragging=false;
+ }
+ function dropMessage(text,delay){
+  if(!notice){
+   notice=document.createElement('div');
+   notice.setAttribute('role','status');
+   notice.setAttribute('aria-live','polite');
+   notice.style.cssText='position:fixed;z-index:2147483647;left:50%;top:12vh;transform:translateX(-50%);width:max-content;max-width:88vw;box-sizing:border-box;padding:13px 20px;border-radius:13px;border:1px solid #efc982;color:#ffedbf;background:#092927f5;box-shadow:0 8px 32px #00181877;pointer-events:none;text-align:center;white-space:pre-line;overflow-wrap:anywhere;font:500 15px/1.65 sans-serif';
+  }
+  const host=document.querySelector('dialog[open]')||document.body;
+  if(notice.parentNode!==host)host.appendChild(notice);
+  notice.textContent=text;notice.hidden=false;
+  clearTimeout(hideTimer);hideTimer=setTimeout(clearDrop,delay);
+ }
+ function fileDrag(e){
+  const dt=e.dataTransfer;
+  return !!dt&&(Array.from(dt.types||[]).includes('Files')||Array.from(dt.items||[]).some(t=>t.kind==='file')||dt.files?.length>0);
+ }
+ function previewDrop(e){
+  if(!fileDrag(e))return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect='copy';
+  if(!dragging){
+   dragging=true;
+   dropMessage('♫  松开即可导入音乐\n支持多首 · 仅保存在本机浏览器',1800);
+  }else{
+   clearTimeout(hideTimer);hideTimer=setTimeout(clearDrop,1800);
+  }
+ }
+ document.addEventListener('dragenter',previewDrop,true);
+ document.addEventListener('dragover',previewDrop,true);
+ document.addEventListener('dragleave',e=>{
+  if(dragging&&!e.relatedTarget){clearTimeout(hideTimer);hideTimer=setTimeout(clearDrop,100)}
+ },true);
+ document.addEventListener('dragend',()=>{if(dragging)clearDrop()},true);
+ window.addEventListener('pagehide',clearDrop);
+ document.addEventListener('drop',async e=>{
+  if(!fileDrag(e))return;
+  e.preventDefault();
+  const files=Array.from(e.dataTransfer.files||[]);
+  const ticket=++submission;
+  clearDrop();
+  if(!files.length){dropMessage('请直接拖入音乐文件。',3200);return}
+  try{
+   dropMessage('正在导入音乐…',12000);
+   const result=await player.add(files);
+   if(ticket!==submission||dragging)return;
+   const hint=result?.count?'♫  已导入 '+result.count+' 首 · '+result.title.slice(0,40)+'\n':'';
+   dropMessage(hint+(result?.message||'请选择音频文件。'),4200);
+  }catch{
+   if(ticket===submission&&!dragging)dropMessage('导入失败，请用音乐面板重新选择文件。',4000);
+  }
+ },true);
+
  if(parentHub){window.songyueDetach=detach;window.addEventListener('pagehide',detach,{once:true})}
  select.onchange=()=>player.select(['0','1'].includes(select.value)?+select.value:select.value);
  $('addMusic').onclick=()=>input.click();
@@ -177,7 +276,7 @@
   more.setAttribute('aria-expanded',String(visible));
  }
  if($('homeImport'))$('homeImport').onclick=e=>{e.stopPropagation();expand(true);input.click()};
- btn.addEventListener('click',player.toggle);
+ btn.addEventListener('click',()=>player.toggle());
  for(let i=0;i<2;i++)$('song'+i).addEventListener('click',()=>player.select(i));
  more.addEventListener('click',()=>expand(panel.hidden));
  slider.addEventListener('input',()=>{player.volume(slider.value);player.wake()});
@@ -198,12 +297,29 @@
   const exit=$('home').onclick;
   $('home').onclick=()=>{if(document.body.dataset.view==='hall')parentHub.home();else exit()};
  }
- if(!landing||!/^https?:$/.test(location.protocol))return;
+ if(!landing||(!local&&!/^https?:$/.test(location.protocol)))return;
  const main=document.querySelector('main'),title=document.title,cover=$('switchPage'),direct=$('directPage');
- let frame=null,timeout=0;
+ let frame=null,timeout=0,disconnect=null,resumeView=()=>{};
+ if(local)window.addEventListener('message',event=>{
+  if(!frame||event.source!==frame.contentWindow||event.data!=='songyue-local-ready'||!event.ports?.[0]||disconnect)return;
+  const port=event.ports[0],active=frame;
+  const display=({id,name,local,site})=>({id,name,local,site});
+  const off=player.subscribe(state=>port.postMessage({state:{...state,list:state.list.map(display),current:state.current&&display(state.current)}}));
+  disconnect=()=>{off();port.close()};
+  port.onmessage=async({data:{op,arg,ticket}})=>{
+   if(frame!==active)return;
+   if(op==='home')return home();
+   if(op==='add'){
+    const result=await player.add(arg);
+    if(frame===active)port.postMessage({ticket,result});
+   }else if(['wake','toggle','volume','select','remove'].includes(op))player[op](arg);
+  };
+  ready(event.source);
+ });
  function retire(){
   clearTimeout(timeout);
   if(!frame)return;
+  disconnect?.();disconnect=null;
   try{frame.contentWindow.songyueDetach?.();frame.contentWindow.songCloudDetach?.();frame.contentWindow.songGame?.detach?.()}catch{}
   frame.remove();frame=null;
  }
@@ -213,21 +329,27 @@
   frame.style.visibility='visible';
   cover.hidden=true;
   frame.focus({preventScroll:true});
+  resumeView();
  }
  function draw(){
-  const route=location.hash.slice(1),online=route.endsWith('-online'),kind=route.replace(/-online$/,'');
+  const [route,invite]=location.hash.slice(1).split('#',2),online=route.endsWith('-online'),kind=route.replace(/-online$/,'');
+  resumeView=player.checkpoint();
   retire();
   const inGame=kind==='go'||kind==='gomoku';
   main.hidden=inGame;cover.hidden=!inGame;
   document.documentElement.classList.toggle('inGame',inGame);
-  if(!inGame){document.title=title;return}
+  if(!inGame){document.title=title;resumeView();return}
   const caption=kind==='go'?'技能围棋':'技能五子棋';
   $('switchTitle').textContent=caption;
-  direct.href='./'+kind+'.html'+(online?'#online':'');direct.hidden=true;
+  const token=/^(room|direct)=/.test(invite||'')?'#'+invite:online?'#online':'';
+  if(invite)history.replaceState(history.state,'',location.pathname+location.search+'#'+route);
+  const page='./'+kind+'.html';
+  direct.href=page+'?standalone=1'+token;direct.hidden=true;
   frame=document.createElement('iframe');
   const panel=frame;
   frame.id='gamePage';frame.style.visibility='hidden';
-  frame.title=caption;frame.allow='autoplay; clipboard-write';frame.src=direct.href;
+  frame.title=caption;frame.allow='autoplay; clipboard-write';if(local)frame.name='songyue-local';
+  frame.src=page+token;
   frame.addEventListener('load',()=>{
    if(frame!==panel||cover.hidden)return;
    try{if(panel.contentWindow.songGame)return ready(panel.contentWindow)}catch{}
