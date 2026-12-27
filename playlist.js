@@ -8,6 +8,8 @@ window.SONGYUE_MUSIC = [
 {name:"飞雪玉花", file:"music/飞雪玉花 - 魏小涵.mp3"},
 {name:"理想境", file:"music/理想境 (Ideal Realm) - TypeD.mp3"},
 {name:"花火の绚", file:"music/花火の绚 - 夜秋.mp3"},
+{name:"Slow Down", file:"music/Slow Down - Madnap、Pauline Herr.mp3"},
+
 
 
 
