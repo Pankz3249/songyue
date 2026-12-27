@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#06132a">
-<title>流光牌局 · 松月棋社</title>
-<link rel="preload" href="room.webp" as="image">
-<link rel="preload" href="room-v.webp" as="image">
+<title>流光牌局 · 松月棋社 v6.0.2</title>
+<script defer src="../assets/boss.js?v=602"></script>
+<link rel="preload" href="room.webp?v=600" as="image">
+<link rel="preload" href="room-v.webp?v=600" as="image">
 <style>
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overscroll-behavior:none;overflow:hidden;background:#041126;color:#ffe4b1;font:16px/1.6 system-ui,sans-serif}
-main{height:100%;height:100svh;width:100%;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:linear-gradient(#031022ac,#020c1de8),url(room.webp) center/cover;display:grid;place-items:center;grid-template:minmax(0,1fr) / minmax(0,1fr)}
+main{height:100%;height:100svh;width:100%;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:linear-gradient(#031022ac,#020c1de8),url(room.webp?v=600) center/cover;display:grid;place-items:center;grid-template:minmax(0,1fr) / minmax(0,1fr)}
 #stage{position:relative;width:100%;height:100%;max-width:248svh;max-height:245vw;isolation:isolate;-webkit-user-select:none;user-select:none}
 canvas,#controls{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation;display:block}
 #controls button{position:absolute;font:inherit;touch-action:manipulation;background:none;border:none;outline:none;border-radius:9px;cursor:pointer;-webkit-tap-highlight-color:transparent;padding:0}
@@ -18,15 +19,56 @@ canvas,#controls{position:absolute;inset:0;width:100%;height:100%;touch-action:m
 #status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #boot{position:absolute;inset:40% 12px auto;text-align:center;letter-spacing:.15em}
 #boot a{color:inherit}
+#net{background:linear-gradient(158deg,#222d47,#141727);color:#ffe8b1;width:min(410px,94vw);max-height:94vh;overflow:auto;margin:auto;border:1px solid #ffe5a2;border-radius:19px;padding:20px 25px;box-shadow:0 16px 90px #081739ba}
+#net::backdrop{background:#061128b8}
+#net h2{font:700 25px serif;letter-spacing:4px;text-align:center;margin:6px 0}
+#net p{font-size:14px;color:#c3cfe5;text-align:center;margin:12px 0}
+#net input,#net button{display:block;font:inherit;width:100%;min-width:0;padding:8px;border-radius:9px;color:inherit;border:1px solid #ffe7bd66;background:#192642;margin:8px 0}
+#net button{cursor:pointer}#net button:disabled{opacity:.5;cursor:default}
+#net [hidden]{display:none}
+#net .primary{font-weight:bold;color:#312014;background:linear-gradient(115deg,#dbac70,#ffeeb5,#e2b574)}
+#net .line{display:flex;gap:10px;align-items:center}
+#net .line button{width:40%;flex:none}
+#netNumber{flex:1;text-align:center;font-size:25px;letter-spacing:4px}
+#netSeats{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:13px;margin:9px 0;overflow-wrap:anywhere}
+#netSeats div{border-radius:8px;padding:8px;background:#a4c4ff14}
 </style>
-<script src="rules.js?v=590" defer></script>
-<script src="stage.js?v=590" defer></script>
-<script src="scene.js?v=590" defer></script>
-<script src="effects.js?v=590" defer></script>
-<script src="play.js?v=590" defer></script>
+<link rel="stylesheet" href="music.css?v=601">
+<script defer src="../playlist.js"></script>
+<script defer src="../music.js?v=602"></script>
+<script src="rules.js?v=600" defer></script>
+<script src="stage.js?v=600" defer></script>
+<script src="scene.js?v=601" defer></script>
+<script src="effects.js?v=600" defer></script>
+<script src="room.js?v=600" defer></script>
+<script src="online.js?v=600" defer></script>
+<script src="play.js?v=602" defer></script>
 </head>
 <body><main><section id="stage" aria-label="流光牌局">
 <canvas id="ink" aria-hidden="true"></canvas><div id="controls"></div>
+<div id="musicDesk" hidden>
+<button type="button" id="musicSwitch" aria-label="播放音乐 · 烟花巷" aria-pressed="false" title="播放音乐 · 烟花巷"><svg class="note" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/><path class="musicCut" d="M3 3 21 21"/></svg></button>
+<button type="button" id="musicMore" aria-controls="musicSettings" aria-expanded="false" aria-label="曲库与音量" title="导入音乐与音量"><svg viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 4l5 5 5-5"/></svg></button>
+<div id="musicSettings" hidden><strong id="musicState">烟花巷</strong><div class="songs"><button type="button" id="song0">烟花巷</button><button type="button" id="song1">松间月</button></div><select id="myMusic" aria-label="播放曲目"></select><div class="fileButtons"><button type="button" id="addMusic">＋ 导入音乐</button><button type="button" id="delMusic" hidden>移除</button></div><input id="songFiles" type="file" multiple accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac" hidden><small id="musicNote" role="status">只保存在本机浏览器。</small><label for="songSeek">播放进度 <output id="songTime" for="songSeek">0:00 / --:--</output></label><input type="range" id="songSeek" min="0" max="1" step="0.1" value="0" disabled><label for="musicVolume">音乐音量 <output id="musicReading" for="musicVolume">80%</output></label><input type="range" id="musicVolume" min="1" max="100" value="80"></div>
+</div>
 <div id="status" role="status" aria-live="polite"></div>
 <div id="boot">正在布置牌桌…<noscript>请启用 JavaScript</noscript></div>
-</section></main></body></html>
+</section></main>
+<dialog id="net" aria-labelledby="netTitle">
+<h2 id="netTitle">好友联机</h2>
+<section data-net="form">
+<p id="netRoute"></p>
+<label>你的昵称<input id="netName" maxlength="8" placeholder="随机昵称" autocomplete="off"></label>
+<button class="primary" id="netNew">创建房间</button>
+<div class="line"><input id="netCode" inputmode="numeric" placeholder="6 位房间号" maxlength="6" aria-label="房间号"><button id="netJoin">加入房间</button></div>
+<button id="netResume" hidden>重新连接上局</button><button id="netCancel">返回大厅</button>
+</section>
+<section data-net="connecting" hidden><button id="netStop">取消连接</button></section>
+<section data-net="seats" hidden>
+<p id="netPlayers"></p><div class="line"><strong id="netNumber"></strong><button id="netCopy">复制邀请</button></div>
+<div id="netSeats"></div>
+<button id="netStart" class="primary">开始发牌</button>
+<button id="netBack">返回牌局</button><button id="netLeave">退出</button>
+</section>
+<p id="netNote" role="status"></p>
+</dialog></body></html>

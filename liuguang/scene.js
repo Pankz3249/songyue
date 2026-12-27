@@ -88,14 +88,14 @@ function render(c,W,H,images,s,t,world){
    c.shadowColor='transparent';rect(x+4,y+4,w-8,h-8,8,null,'#90603985');
    if(active)rect(x,y,w,h,11,'#fff5cd36');
    if(w>160){star(x+22,y+h/2,5,'#976335');star(x+w-22,y+h/2,5,'#976335')}
-  }else if(style!=='bare'||active)rect(x,y,w,h,min(11,h/2),off?'#0a192a96':on?'#60513b':active?'#365447f0':'#102a24e6',on?'#ffdc94':off?'#67829c2f':active?'#f1d49bc0':'#b4b5ab58',on?1.6:1);
+  }else if(style!=='bare'||active)rect(x,y,w,h,min(11,h/2),off?'#0a192a96':on?'#60513b':active?'#3c4261f0':'#132342e6',on?'#ffdc94':off?'#67829c2f':active?'#f1d49bc0':'#b4b5ab58',on?1.6:1);
   if(glyph)icon(glyph,label?x+16:x+w/2,y+h/2,12,col);
   if(label)text(label,x+w/2+(glyph?10:0),y+h/2+.25,sz,col,main||on?700:550,'center',main?fonts:sans,w-(glyph?34:9));
   c.restore()
  }
  function panel(x,y,w,h,rad=22){
   c.save();c.shadowColor='#010713b8';c.shadowBlur=30;c.shadowOffsetY=9;
-  rect(x,y,w,h,rad,lin(x,y,x+w*.4,y+h,'#183932f7','#0b221ff9','#081817fc'),'#ac9467',1.15);
+  rect(x,y,w,h,rad,lin(x,y,x+w*.4,y+h,'#253651f7','#152138f9','#0f1527fc'),'#ac9467',1.15);
   c.restore();rect(x+5,y+5,w-10,h-10,rad-4,null,'#aabed82b');
   const a=x+w/2;poly([[a-w*.28,y],[a+w*.28,y]],null,lin(a-w*.28,y,a+w*.28,y,'#edc47b00','#ffedbc','#edc47b00'),1.8);
   star(a,y,6);
@@ -113,6 +113,26 @@ function render(c,W,H,images,s,t,world){
   else{
    const m=L.viewRoom(W,H),img=images[m.index];
    c.drawImage(img,m.x*img.width,m.y*img.height,m.w*img.width,m.h*img.height,0,0,W,H);
+   const a=L.theater(W,H,s,0);
+   const lip=a.cy-a.ry*.54;
+   c.fillStyle=lin(0,lip,0,H,'#bc9979','#463b51','#201d37');c.fillRect(0,lip,W,H-lip);
+   ellipse(mid,lip+H*.05,W*.56,H*.124,null,'#ffc886',6);
+   for(const v of a.seats){
+    const [u,b,w,h]=v.tile,p=images[v.index];
+    c.drawImage(p,u*p.width,b*p.height,w*p.width,h*p.height,v.x-v.w/2,v.y-v.w/2,v.w,v.w);
+   }
+   const width=a.rx*1.049,height=a.ry*1.102,center=a.far+height;
+   ellipse(mid,center+H*.041,width,height,'#3c2330','#dc9d5e',6);
+   c.save();ellipse(mid,center,width,height);c.clip();
+   c.drawImage(images[10],mid-width,center-height,2*width,2*height);
+   c.globalAlpha=.22;c.drawImage(img,mid-width,center-height,2*width,2*height);
+   c.globalAlpha=1;
+   if(g){
+    c.shadowColor='#f9a441';c.shadowBlur=12;
+    ellipse(mid,a.cy,a.rx*.433,a.ry*.434,null,'#ffde88',3);
+    c.shadowColor='transparent'
+   }
+   c.restore()
   }
   c.fillStyle=lin(0,0,0,navH*1.6,'#030a0ed4','#05090d4a','#030b0d00');
   c.fillRect(0,0,W,navH*1.6);
@@ -127,13 +147,18 @@ function render(c,W,H,images,s,t,world){
  }
  function nav(){
   const y=navH/2-20,a=small?7:pad-4;let x=W-a;
-  btn('exit',g?'牌局大厅':'返回棋社',a,y,94,40,'bare',15,'back');
-  if(g&&W>690)text('流 光 牌 局',mid,navH/2,short?19:23,gold,700,'center',fonts);
+  btn('exit',s.online?'联机房间':g?'牌局大厅':'返回棋社',a,y,94,40,'bare',15,'back');
+  if(g&&W>875){
+   c.save();c.shadowColor='#090f2d';c.shadowBlur=7;
+   text(s.online?(s.disconnected?'正在重连':'房间 '+s.code):'流 光 牌 局',mid,navH/2-6,short?16:18,white,700,'center',fonts);
+   c.restore()
+  }
   function tool(id,ic,alt){x-=42;btn(id,'',x,y,41,40,'bare',14,ic,alt)}
+  x-=70;spots.music={x,y,w:70,h:40};
   tool('help','info','玩法说明');tool('sound',s.sound?'sound':'mute',s.sound?'关闭音效':'开启音效');
   if(g)tool('log','log','出牌记录');
-  const gw=small?105:123;
-  btn('quality',s.loading?'载入中…':world?'高配  ·  3D':'低配  ·  静态',x-gw-5,y+2,gw,36,'',small?13:14,'light','画质设置，当前'+(world?'高配 3D':'低配静态'))
+  const gw=W<424?40:small?105:123;
+  btn('quality',gw===40?'':s.loading?'载入中…':world?'高配  ·  3D':'低配  ·  静态',x-gw-5,y+2,gw,36,'',small?13:14,'light','画质设置，当前'+(world?'高配 3D':'低配静态'))
  }
  function lobby(){
   const room=H-navH,config=s.config,saved=!!s.save;
@@ -186,49 +211,53 @@ function render(c,W,H,images,s,t,world){
   if(saved){
    btn('continue','继续上局  ·  '+s.save.players.length+' 人局',l,start-extra,bw,bh,'gold',compact?17:19);
   }
-  btn('start',saved?'重新发牌':'开始发牌',l,start,bw,bh,saved?'':'gold',compact?17:20)
+  btn('network','好友联机',l,start,bw*.39,bh,'',compact?14:17);
+  btn('start',saved?'重新发牌':'开始发牌',l+bw*.39+8,start,bw*.61-8,bh,saved?'':'gold',compact?16:19)
  }
  function table(){
   const n=g.players.length,turn=g.turn,seat=s.view,viewer=g.players[seat],mine=turn===seat&&!viewer.bot;
   const pp=g.players[turn],count=n-1;
-  const cols=W<665?4:7,rowCount=Math.ceil(count/cols);
-  const sh=short?45:small?clamp(H*.068,48,62):clamp(H*.078,54,72);
-  const seatMax=small?min(123,(X-22)/min(count,4)):min(160,(X-30)/count);
-  const shW=min(seatMax,(X-16)/min(cols,count));
-  const shown=!s.gate;
-  const endTop=navH+rowCount*(sh+5);
-  const foot=short?56:(small?72:80),band=short?34:48;
-  const free=H-endTop-foot-band;
-  const cw=min(178,W*(small?.247:.152),free*.255),spread=min(cw*.73,28),handH=cw*1.5+spread;
-  const zoneH=free-handH;
-  const cy=endTop+zoneH*.505;
-  const big=min(zoneH*.467,W*.272,182);
-  const dx=big*.78;
-  const field=hues[g.colour],lit=mine&&shown&&g.phase!=='end';
+  const stage=L.theater(W,H,s,now),shown=!s.gate;
+  const foot=short?52:(small?68:64),band=short?29:39;
+  const landscape=W/H>1.09;
+  const cw=min(221,W*(small?.248:.16),H*(landscape?(short?.145:.173):.188));
+  const spread=min(cw*.7,24),handH=cw*1.5+spread;
+  const cy=stage.cy-H*(short?.009:.002);
+  const big=min(H*(landscape?(short?.126:.139):.152),W*.219,174);
+  const dx=big*.79;
+  const landed=s.fx?.ev?.kind==='play'&&s.fx.progress>=(s.fx.ev.got.length?.395:.54);
+  const display=landed?s.g:g;
+  const field=hues[display.colour],lit=mine&&shown&&g.phase!=='end';
   const pulse=(sin(now*.0045)+1)/2;
   const depth=min(.32,g.bag.length*.00485);
-  spots.deck={x:mid-dx,y:cy-big*depth*.54,w:big,r:-.064};
-  spots.top={x:mid+dx,y:cy,w:big,r:.083};
+  const leftDeck=landscape?mid-min(W*.22,big*2.52):mid-dx;
+  const pileX=landscape?mid:mid+dx;
+  spots.deck={x:leftDeck,y:cy-big*depth*.54,w:big,r:-.16};
+  spots.top={x:pileX,y:cy,w:big,r:.143};
   const deck=spots.deck,top=spots.top;
   for(let j=0;j<count;j++){
-   const second=j>=cols,k=j%cols,m=second?count-cols:min(cols,count);
-   const pl=(seat+j+1)%n,u=g.players[pl],a=pl===turn;
-   const x=mid+(k-(m-1)/2)*shW,y=navH+(second?sh+5:0),w=shW-(small?5:9),tight=w<113;
-   spots.seats[pl]={x,y:y+sh*.52,w:sh*.51,r:0};
-   if(a){c.save();c.shadowColor='#ffbf55aa';c.shadowBlur=8+pulse*9}
-   rect(x-w/2,y,w,sh,12,a?lin(x,y,x,y+sh,'#825339','#3e2c27'):'#061513d9',a?'#ffe19d':'#f2d89b65',a?1.6:1);
-   if(a)c.restore();
-   const nCards=u.hand.length,fy=y+sh*.50,hc=clamp(sh*.47,22,35);
-   const left=x-w/2+hc*.88;
-   if(!tight)for(let t=0;t<min(nCards,3);t++){
-    const f=t-(min(nCards,3)-1)/2;
-    card(-1,left+f*hc*.24,fy+1.75*abs(f),hc*.91,f*.22,{flat:true})
+   const v=stage.seats[j],pl=v.slot,u=display.players[pl],a=pl===display.turn;
+   const x=v.x,sw=min(144,W/(count+.22)-4),tight=sw<77;
+   const bh=tight?33:short?26:small?29:34;
+   const bw=tight?sw:min(sw,Math.max(87,u.name.length*17+56));
+   const y=v.edge+(tight?10:small?6:-4);
+   const tally=u.hand.length,ac=tally===1?'#ff9571':gold;
+   spots.seats[pl]={x:v.x+(v.paper[1]-.5)*v.w,y:v.y+v.w*.187,w:Math.max(26,v.w*.142),r:0};
+   c.save();c.shadowColor=a?'#ffd573':'#151029ac';c.shadowBlur=a?9+pulse*9:5;
+   rect(x-bw/2,y-bh/2,bw,bh,9,a?'#683b20f7':'#100e20dd',a?'#fff0b5':'#ffecbb8a',a?1.8:1);
+   c.shadowColor='transparent';
+   const name=s.online&&s.roster?.[pl]?.live===false?'托管':u.name;
+   if(tight){
+    text(name,x,y-8,11,white,700,'center',sans,bw-5);
+    text(tally+' 张',x,y+8,11,ac,700)
+   }else{
+    const nx=x+bw*.5-bh*.5-1;
+    rect(nx-bh*.37,y-bh*.37,bh*.74,bh*.74,5,ac);
+    text(''+tally,nx,y,Math.min(bh*.54,17),'#392022',800,'center',sans,bh*.65);
+    text(name,x-bh*.426,y,small?12:14,white,600,'center',sans,bw-bh-7)
    }
-   const cx=tight?x:x+hc*.7;
-   text(u.name,cx,y+sh*.315,short?13:15,a?white:'#dbe9f2',700,'center',fonts,tight?w-10:w-1.74*hc);
-   const mark=nCards===1?'剩 1 张':(u.bot?'AI  ':'')+nCards+' 张';
-   text(mark,cx,y+sh*.708,short?11:13,nCards===1?'#ff9984':a?gold:dim,600);
-   if(a)poly([[x-5,y+sh-2],[x,y+sh+4],[x+5,y+sh-2]],'#ffe39c');
+   if(a)star(x,y+bh*.5,6,'#ffea8e');
+   c.restore();
   }
   c.save();
   // Draw the two piles on the felt. Only the central scene is in 3D;
@@ -248,32 +277,26 @@ function render(c,W,H,images,s,t,world){
    card(g.pile[g.pile.length-1-i],top.x+sin(i*7)*big*.033,cy+i*1.45,big,[-.13,-.139,.195,-.214,.26][i],{flat:true,kind:'pile'})
   }
   card(L.top(g),top.x,cy,big,top.r,{kind:'pile'});
-  if(W>670&&big>85)for(let j of [-1,1]){
-   const x=mid+j*big*1.68;
-   c.save();c.translate(x,cy);c.scale(j*g.dir,1);
-   ellipse(-18,0,27,36,null,'#ebdaa682',1.6,-.96,.96);
-   poly([[-13,25],[-2,32],[-.2,17]],'#ffeda0bd');c.restore();
-  }
-  const size=clamp(big*.145,12,17),labelY=cy+big*.698+size*.78;
+  const size=clamp(big*.145,12,17),labelY=cy+big*.638+size*.75;
   const plaque=(x,str,col)=>{
-   rect(x-big*.669,labelY-size*.876,big*1.338,size*1.76,15,'#07130eed',col+'73');
+   rect(x-big*.669,labelY-size*.876,big*1.338,size*1.76,15,'#171327ed',col+'73');
    text(str,x,labelY+.6,size,col,650,'center',sans,big*1.18)
   };
   if(!s.drag){
    plaque(deck.x,(hot?'摸一张':'牌堆')+' · '+g.bag.length,hot?gold:'#e6dfd1');
-   plaque(top.x,L.suits[g.colour]+' · '+L.title(L.rank(L.top(g))),field);
+   plaque(top.x,L.suits[display.colour]+' · '+L.title(L.rank(L.top(display))),field);
   }
   if(hot)hit('deck',deck.x-big*.56,deck.y-big*.57,big*1.12,big*1.38,'摸一张牌');
   c.restore();
   const panelTop=H-foot-handH,footerY=H-foot/2;
-  const latest=g.logs[0];
+  const latest=display.logs[0];
 
-  const ly=panelTop-band*.543;
+  const ly=landscape?cy:min(panelTop-band*.36,labelY+max(band*.93,(panelTop-labelY-band)*.45));
   const fs=clamp(W/27,12,16);
-  const lw=min(X-pad*2,latest.length*fs+50);
-  if(!s.drag){
-   rect(mid-lw/2,ly-band*.325,lw,band*.65,band*.33,'#061812cb','#efdeb247');
-   text(latest,mid,ly,fs,g.phase==='chase'?gold:dim,500,'center',sans,lw-16);
+  const lw=min(landscape?W*.238:X-pad*2,latest.length*fs+40),lx=landscape?mid+W*.25:mid;
+  if(!s.drag&&(!s.fx||landed)&&(!short||landscape||labelY+band*1.32<panelTop)){
+   rect(lx-lw/2,ly-band*.392,lw,band*.78,band*.24,'#0f1327cf','#efdeb282');
+   text(latest,lx,ly,fs,g.phase==='chase'?gold:white,500,'center',sans,lw-14);
   }
   const hand=L.sorted(viewer.hand),capacity=max(5,min(12,Math.floor((X-2*pad-50)/max(39,cw*.47))));
   const focus=s.focus!=null?hand.indexOf(s.focus):-1;
@@ -284,17 +307,17 @@ function render(c,W,H,images,s,t,world){
   const picked=lit&&row.includes(s.pick)&&L.legal(g).includes(s.pick)?row.indexOf(s.pick):-1;
   const expand=picked>=0&&picked<total-1;
   const gap=expand?min(cw*.99,max(space/max(1,total-1),space-33*(total-2))):0;
-  const d=min(cw*.806,(space-gap)/max(1,total-1-Number(expand)));
+  const d=min(cw*.699,(space-gap)/max(1,total-1-Number(expand)));
   const width=d*(total-1-Number(expand))+gap;
-  const hy=H-foot-cw*.75-cw*.074;
+  const hy=H-foot-cw*.777+(landscape&&!short&&W/H>1.35?H*.044:0);
   const allowed=lit?L.legal(g):[];
   const selected=allowed.includes(s.pick)?s.pick:null,handCards=[];
   spots.seats[seat]={x:mid,y:hy,w:cw,r:0};
   for(let j=0;j<total;j++){
    const i=row[j],f=total>1?j/(total-1)*2-1:0,x=mid-width/2+j*d+(expand&&j>picked?gap-d:0);
    const can=allowed.includes(i),id='c'+i,chosen=i===selected,floating=hover===id&&can;
-   const y=hy+(f*f-.65)*min(cw*.094,13)-(chosen?min(spread*.69,19):floating?8:0);
-   const rot=chosen?0:f*min(small?.105:.146,total*.026);spots.cards[i]={x,y,w:cw,r:rot};
+   const y=hy+(f*f-.65)*min(cw*.143,21)-(chosen?min(spread*.69,19):floating?8:0);
+   const rot=chosen?0:f*min(small?.127:.213,total*.041);spots.cards[i]={x,y,w:cw,r:rot};
    handCards.push({id,i,x,y,rot,can,chosen,floating})
   }
   function finger(a){
@@ -315,8 +338,9 @@ function render(c,W,H,images,s,t,world){
   if(lit){
    for(let j=0;j<handCards.length;j++){
     const a=handCards[j],start=a.x-cw*.49,w=j===total-1?cw*.98:a.chosen?gap:d;
-    if(a.can)hit(a.id,start,a.y-cw*.74,w,cw*1.48,L.name(a.i)+(a.chosen?'，再次点击打出':'，选择'));
-    else hit('why'+a.i,start,a.y-cw*.74,w,cw*1.48,L.name(a.i)+'，不可出')
+    const topEdge=a.y-cw*.74,areaH=min(cw*1.48,H-foot-topEdge);
+    if(a.can)hit(a.id,start,topEdge,w,areaH,L.name(a.i)+(a.chosen?'，再次点击打出':'，选择'));
+    else hit('why'+a.i,start,topEdge,w,areaH,L.name(a.i)+'，不可出')
    }
   }
   if(pages>1){
@@ -325,7 +349,7 @@ function render(c,W,H,images,s,t,world){
    btn('next','',left+X-41,ay-10,37,43,page===pages-1?'off':'',14,'next','下一组手牌');
    text((page+1)+'/'+pages,left+X-23,ay+49,12,gold);
   }
-  const footerW=min(X-pad*2,840),x=mid-footerW/2,R=x+footerW,buttonH=min(49,foot-10);
+  const footerW=min(X-pad*2,1150),x=mid-footerW/2,R=x+footerW,buttonH=min(49,foot-10);
   const btnW=min(164,footerW*(small?.29:.25)),opt=g.phase!=='play',passW=small?62:86;
   const available=footerW-btnW-10-(lit&&opt?passW+8:0);
   const hint=!lit?pp.name+' 行动中':g.phase==='chase'?'追光 · 可再出一张':g.phase==='drawn'?'摸到可出的牌':hot?'没有能接的牌':selected!==null?L.name(selected):'轮到你出牌';
@@ -334,7 +358,7 @@ function render(c,W,H,images,s,t,world){
   text(sub,x,footerY+12,small?12:14,dim,450,'left',sans,available);
   if(lit&&opt)btn('pass',g.phase==='chase'?'收手':'保留',R-btnW-passW-8,footerY-buttonH/2,passW,buttonH,'',15);
   if(lit)btn(hot?'draw':'play',hot?'摸一张':selected!==null&&L.rank(selected)===13?'选择花色':'出牌',R-btnW,footerY-buttonH/2,btnW,buttonH,hot||selected!==null?'gold':'off',small?16:18);
-  else btn('speed','电脑 · '+(s.config.fast?'快速':'常速'),R-btnW,footerY-buttonH/2,btnW,buttonH,'',small?13:15)
+  else btn(s.online?'room':'speed',s.online?'房间 '+s.code:'电脑 · '+(s.config.fast?'快速':'常速'),R-btnW,footerY-buttonH/2,btnW,buttonH,'',small?13:15)
  }
  function curtain(){
   zones.length=0;c.fillStyle='#01091bc9';c.fillRect(0,0,W,H)
@@ -343,7 +367,7 @@ function render(c,W,H,images,s,t,world){
   const id=s.popup;
   curtain();
   const quality=id==='quality',rules=id==='help',log=id==='log',choose=id==='colour',handoff=id==='gate',menu=id==='menu';
-  const bodyH=quality?345:rules?613:log?552:choose?344:handoff?300:menu?305:251;
+  const bodyH=quality?447:rules?613:log?552:choose?344:handoff?300:menu?305:251;
   const w=min(W-24,rules||log?542:418),h=min(H-24,bodyH);
   const x=(W-w)/2,y=(H-h)/2,z=x+w,Y=y+h;
   panel(x,y,w,h,20);
@@ -355,13 +379,18 @@ function render(c,W,H,images,s,t,world){
     const q=i?'high':'low',active=!!world===!!i,yy=y+75+i*99;
     const caption=i?'高配  ·  实时 3D':'低配  ·  静态画面';
     const note=i?'弯曲纸牌、动态投影、灯光和翻牌':'保留桌景和牌面，操作时才重绘';
-    rect(x+21,yy,w-42,87,13,active?'#594936':hover===q?'#284a3c':'#0a221ee6',active?gold:'#809789',active?1.6:1);
+    rect(x+21,yy,w-42,87,13,active?'#594936':hover===q?'#284a3c':'#131c31e6',active?gold:'#809789',active?1.6:1);
     text(caption,x+39,yy+26,18,active?gold:white,700,'left',fonts);
     if(active)text('当前',z-39,yy+26,13,gold,600,'right');
     text(note,x+39,yy+58,14,'#e0ece2',400,'left',sans,w-78);
     hit(q,x+21,yy,w-42,87,caption+'，'+note)
    }
-   text(s.loading?'正在载入高清贴图…':s.reason||'可在对局中切换，进度会保留',mid,Y-39,14,dim,500,'center',sans,w-40);
+   text('高配渲染分辨率',x+24,y+294,14,white,600,'left');
+   text(s.pixels||'',z-24,y+294,14,gold,600,'right');
+   const tab=(w-60)/4;
+   ['auto','1080','1440','2160'].forEach((r,j)=>btn('res-'+r,['自动','1080p','2K','4K'][j],x+21+j*(tab+6),y+316,tab,41,(s.resolution||'auto')===r?'on':'',14));
+   text('2K 对应 1440p  ·  4K 对应 2160p',mid,y+379,13,dim);
+   text(s.loading?'正在载入高清贴图…':s.reason||(world?'按窗口比例适配，卡顿时可降低分辨率':'选择「高配」后启用上方分辨率'),mid,Y-35,14,dim,500,'center',sans,w-40);
   }else if(rules){
    const lines=[
     ['接牌','每人 6 张。同花色、同数字或同功能都能接。','先出完手牌的人获胜，剩 1 张时自动提醒。'],
@@ -426,7 +455,7 @@ function render(c,W,H,images,s,t,world){
   if(s.g.phase!=='end')nav()
  }else if(g?.phase==='end')L.finish(kit);
  else nav();
- if(s.popup)popup();
+ if(s.popup){spots.music=null;popup()}
  if(s.toast&&t<s.toast.end){
   const ww=min(W-24,40+s.toast.txt.length*15);rect(mid-ww*.5,H*.51-23,ww,46,16,'#031328fa','#dbb77e');
   text(s.toast.txt,mid,H*.51,14,white,550,'center',sans,ww-15)

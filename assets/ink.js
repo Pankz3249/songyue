@@ -770,7 +770,7 @@ function stop(release=false){
 }
 function draw(time){
  job=0;const e=animation;
- if(!e||document.hidden||!window.inkEnabled()){stop();return}
+ if(!e||document.hidden||window.songyueBoss?.hidden||!window.inkEnabled()){stop();return}
  if(e.start==null)e.start=time;
  const ms=time-e.start;
  if(ms>=e.total){stop();return}

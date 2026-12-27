@@ -1,4 +1,4 @@
-(function(){
+(function songyueBoard(){
 
 'use strict';
 // 所有判定都使用 0～224 的交叉点编号，黑、白两方共用同一条结算路径。
@@ -1079,7 +1079,15 @@ if(typeof document==='undefined'){
 }
 const engineURL=document.currentScript?.src;
 let thinker=null,job=0,watchdog=0;
-let threaded=!!engineURL&&typeof Worker==='function'&&/^https?:$/.test(location.protocol);
+let threaded=!!engineURL&&typeof Worker==='function'&&(/^https?:$/.test(location.protocol)||
+ (location.protocol==='file:'&&window.songyueBoss&&typeof Blob==='function'&&typeof URL.createObjectURL==='function'));
+function aiWorker(){
+ if(location.protocol!=='file:')return new Worker(engineURL);
+ // Use the already loaded rules when local-file workers cannot import scripts.
+ const source=new Blob(['(',songyueBoard.toString(),')()'],{type:'text/javascript'});
+ const url=URL.createObjectURL(source);
+ try{return new Worker(url)}finally{URL.revokeObjectURL(url)}
+}
 function cancelAI(release=false){
  ++job;
  clearTimeout(watchdog);
@@ -1097,7 +1105,7 @@ function think(commit){
   if(valid()){++job;commit(planAI(G))}
  };
  try{
-  if(!thinker)thinker=new Worker(engineURL);
+  if(!thinker)thinker=aiWorker();
   thinker.onmessage=({data:result})=>{
    if(result.id!==id||!valid())return;
    if(!Number.isInteger(result.seed))return fallback();
@@ -1107,7 +1115,7 @@ function think(commit){
   };
   thinker.onerror=e=>{e.preventDefault();fallback()};
   thinker.onmessageerror=fallback;
-  watchdog=setTimeout(fallback,1450);
+  watchdog=setTimeout(fallback,window.songyueBoss?12000:1450);
   thinker.postMessage({id,game});
  }catch{fallback()}
 }
@@ -1544,7 +1552,7 @@ function soundView(){
  $('sound').title=label;$('sound').setAttribute('aria-label',label);$('sound').innerHTML=icon(data.sound?'sound':'mute');
 }
 function tone(n,len=.16,delay=0,kind='sine'){
- if(!data.sound)return;
+ if(!data.sound||window.songyueBoss?.hidden)return;
  try{
   audio=audio||new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();
   const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime+delay;
@@ -1585,6 +1593,7 @@ function cancelPick(){
 }
 function schedule(){
  clearTimeout(timer);cancelAI();
+ if(window.songyueBoss?.hidden)return;
  if(view!=='game'||dlg.open||G.winner!==null||!botTurn())return;
  timer=setTimeout(()=>{
   if(!botTurn()||dlg.open||view!=='game')return;
@@ -1605,7 +1614,7 @@ function recordResult(){
  }
 }
 // 只向绘制层传入公开的对局结果。技能变更前保留一份盘面，便于演示消除与移子。
-function activeFX(){return window.inkFX && window.inkEnabled?.() && !document.hidden}
+function activeFX(){return !window.songyueBoss?.hidden && window.inkFX && window.inkEnabled?.() && !document.hidden}
 function previousBoard(i){
  return i>=0&&activeFX()?{b:G.b.slice(),shield:G.shield?.slice()}:null;
 }
@@ -2672,6 +2681,12 @@ window.songGame={
   chosen=G.mode;difficulty=G.level;clearPick();maskHand();render();soundView();
  }
 };
+window.songyueBoss?.subscribe(covered=>{
+ if(covered){
+  if(audio?.state==='running')audio.suspend().catch(()=>{});
+  if(!G.net){clearTimeout(timer);cancelAI()}
+ }else if(!G.net&&view==='game'&&botTurn())schedule()
+});
 view='hall';if(upgradedSave)save(true);render();openInvitation();
 try{if(parent!==window&&parent.location.origin===location.origin)parent.songyueHub?.ready(window)}catch{}
 

@@ -28,6 +28,54 @@ void main(){
  layer=a.z;
  side=surface;
  vec3 v=vec3(a.xy,a.z*paper.x);
+ if(mode==7){
+  vec2 pixel=pose.xy+vec2(a.x*pose.z,(.5-a.y/1.5)*pose.w);
+  pos=vec3(pixel,0.);normal=vec3(0.,0.,1.);
+  gl_Position=vec4(pixel/camera.xy*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
+  return;
+ }
+ if(mode==3){
+  // Curved front of a seated character. Geometry is skinned about the neck,
+  // sternum and shoulder; the printed surface supplies the small portrait details.
+  vec2 p=a.xy;
+  vec2 h=(p-vec2(paper.x,.242))/vec2(.201,.233);
+  float head=sqrt(max(0.,1.-dot(h,h)));
+  float nose=.029*exp(-90.*dot(h-vec2(.12,.37),h-vec2(.12,.37)));
+  vec2 b=(p-vec2(.50,.89))/vec2(.449,.451);
+  float jacket=.162*sqrt(max(0.,1.-dot(b,b)));
+  vec2 sleeve=(p-vec2(paper.y,.763))/vec2(.177,.248);
+  float arm=sqrt(max(0.,1.-dot(sleeve,sleeve)));
+  float elbow=1.-smoothstep(.01,.68,length((p-vec2(paper.y,.8))*vec2(1.,1.13)));
+  float collar=(1.-smoothstep(.385,.565,p.y));
+  float z=max(jacket,head*.159+nose)+.108*arm;
+  vec3 q=vec3(p-.5,z);
+  vec3 neck=vec3(paper.x-.5,-.075,.016);
+  q-=neck;
+  q.xz=turn(angles.x*collar)*q.xz;
+  q.yz=turn(angles.y*collar)*q.yz;
+  q.xy=turn(angles.z*collar)*q.xy;q+=neck;
+  vec3 pivot=vec3(paper.y-.5,.046,0.);
+  q-=pivot;q.yz=turn(angles.w*elbow*(1.-collar))*q.yz;q+=pivot;
+  q.y+=paper.z*(.5-q.y);
+  q.x+=paper.w*(.5-q.y);
+  vec2 pixel=pose.xy+vec2(q.x*pose.z,q.y*pose.w)/(1.-.105*q.z);
+  pos=vec3(pixel,q.z*pose.w);uv=a.xy;
+  normal=vec3(0.,0.,1.);
+  gl_Position=vec4(pixel/camera.xy*vec2(2.,-2.)+vec2(-1.,1.),-.65*q.z,1.);
+  return;
+ }
+ if(mode>=4){
+  // x and z of the tabletop are given in radii, y is vertical elevation.
+  vec3 q=a.xyz;
+  float d=1.-q.z*.302;
+  vec2 pixel=pose.xy+vec2(q.x*pose.z,q.z*pose.w-q.y*pose.z)/d;
+  pos=q;
+  uv=q.xz*.5+.5;
+  normal=vec3(0.,1.,0.);
+  gl_Position=vec4((pixel/camera.xy*vec2(2.,-2.)+vec2(-1.,1.))*d,-.33*q.z-.5*q.y,d);
+  return;
+ }
+
  if(mode==0){
   gl_Position=vec4(a.x*2.,-a.y/0.75,0.,1.);
   pos=vec3(0.);normal=vec3(0.,0.,1.);
@@ -53,6 +101,8 @@ in float layer;
 flat in float side;
 uniform sampler2D paint;
 uniform sampler2D reversePrint;
+uniform sampler2D sky;
+uniform vec4 angles;
 uniform vec4 tile;
 uniform vec4 camera;
 uniform vec4 paper;
@@ -79,16 +129,102 @@ void main(){
  if(mode==0){
   vec2 st=tile.xy+uv*tile.zw;
   vec3 b=texture(paint,st).rgb;
-  vec2 pt=uv-.5;
-  float pool=exp(-4.8*sq((pt-vec2(.13,-.1)*lamp.xy)*vec2(1.35,1.8)));
-  float cloth=smoothstep(.03,.15,b.g-b.r);
-  float grainy=grain(gl_FragCoord.xy);
-  float weave=sin(gl_FragCoord.x*2.44+gl_FragCoord.y*1.8)*.008;
-  b=b*(.93+.15*pool)+(grainy*.043+weave)*cloth;
-  b+=vec3(1.,.67,.27)*lamp.w*exp(-15.*sq((uv-vec2(.05,.30))*vec2(1.,1.2)));
-  b+=vec3(.05,.115,.153)*exp(-22.*sq(uv-vec2(.72,.17)))*.33;
-  b*=1.-.34*sq(pt*vec2(1.,1.41));
+  float glow=exp(-sq((st-vec2(.12,.08))*vec2(5.,5.)));
+  b+=glow*vec3(.17,.103,.057);
+  b*=1.-.32*sq(uv-.5);
   colour=vec4(b,1.);return;
+ }
+ if(mode==7){
+  // Inverse projection keeps the reflection on stone, inside the gilded rim.
+  vec2 st=(pos.xy-paper.xy)/paper.zw;
+  st/=1.+.302*st.y;
+  float rad=length(st);
+  if(rad>.821||rad<.475)discard;
+  float fade=(1.-smoothstep(.746,.822,rad))*smoothstep(.47,.61,rad);
+  vec2 reflected=uv;
+  reflected.x+=.003*sin(521.*st.y+lamp.z)+grain(pos.xy)*.006;
+  vec4 art=textureLod(paint,tile.xy+clamp(reflected,.01,.99)*tile.zw,3.45);
+  colour=vec4(art.rgb*vec3(.76,.83,.97),art.a*.29*fade*smoothstep(.055,.66,uv.y));return;
+ }
+ if(mode==3){
+  vec4 art=texture(paint,tile.xy+uv*tile.zw);
+  vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
+  if(art.a<.08)discard;
+  if(n.z<0.)n=-n;
+  float warm=max(dot(n,normalize(vec3(-.97,-.34,.35))),0.);
+  float shine=pow(clamp(1.-n.z,0.,1.),2.);
+  vec3 b=art.rgb*(vec3(.963,.984,1.014)+vec3(.116,.072,.028)*warm);
+  b+=shine*vec3(.12,.076,.034)*warm;
+  b*=1.-.28*smoothstep(.69,1.,uv.y);
+  colour=vec4(b,art.a);return;
+ }
+ if(mode>=4){
+  vec3 N=normalize(cross(dFdx(pos),dFdy(pos)));
+  vec3 V=normalize(vec3(-pos.x,.83-pos.y,3.33-pos.z));
+  if(dot(N,V)<0.)N=-N;
+  vec3 sun=normalize(vec3(-.76,.82,-1.07));
+  float nl=clamp(dot(sun,N),0.,1.);
+  vec2 pt=gl_FragCoord.xy;
+  float fleck=grain(pt);
+  float radius=length(pos.xz);
+  vec3 gold=vec3(1.,.64,.235);
+  vec3 reflected=reflect(-V,N);
+  vec2 coord=vec2(.5+reflected.x*.89,.55+reflected.y*.87);
+  vec3 env=textureLod(sky,clamp(coord+lamp.xy*.025,0.,1.),3.5).rgb;
+  vec3 result;
+  if(mode==4){
+   vec3 b=texture(paint,uv*.992+.004).rgb;
+   float trim=smoothstep(.808,.854,radius);
+   float gloss=spec(N,V,sun,.42);
+   float radial=pow(max(0.,1.-radius),.89);
+   vec2 st=pos.xz;
+   // Reflected sky and caustics in polished blue moonstone.
+   vec2 refl=vec2(.5+st.x*.51+lamp.x*.014,.43-st.y*.53-lamp.y*.017);
+   vec3 lake=textureLod(sky,clamp(refl,0.,1.),2.7).rgb;
+   float reflection=.30+.11*(1.-st.y);
+   vec3 lapis=mix(b*vec3(.96,.96,1.),lake,reflection);
+   float sunSpot=exp(-sq((st-vec2(-.44+lamp.x*.038,-.37))*vec2(2.4,1.5)));
+   lapis+=vec3(1.,.67,.46)*(.35*sunSpot+.06*gloss);
+   lapis*=.76+.24*radial;
+   for(int j=0;j<7;j++){
+    if(float(j)>=angles.w)break;
+    float f=angles.w<=1.?0.:(float(j)/(angles.w-1.)-.5)*angles.z;
+    vec2 shadow=st-vec2(f+.043,-sqrt(max(.0,1.-f*f))+.046);
+    lapis*=1.-.44*exp(-sq(shadow*vec2(5.3,3.5)));
+   }
+   float az=atan(st.y,st.x);
+   vec3 gild=b*(.88+nl*.22)+.22*env+vec3(.85,.62,.26)*spec(N,V,sun,.23);
+   gild+=.44*vec3(1.,.86,.57)*pow(max(0.,cos(8.*az-lamp.x*.5)),48.)*smoothstep(.43,.84,b.r);
+   result=mix(lapis,gild,trim);
+   if(radius>.992||pos.y<-.006){float inlay=.5+.5*cos(171.*pos.y);result=mix(vec3(.037,.032,.072),gold,smoothstep(.72,.98,inlay))*(.52+.26*nl)+.15*env;}
+   // Direction-of-play inlaid arrows. The reverse card turns the ring itself.
+   float a=fract(angles.x*az*.63662-angles.y);
+   float delta=abs(radius-.426);
+   float tip=1.-smoothstep(.0,.107,.948-a);
+   float line=1.-smoothstep(.008,.013,delta);
+   float arrow=step(.81,a)*step(a,.945)*(1.-smoothstep(.0,.006,delta-(.945-a)*.30));
+   float mask=max(arrow,line*smoothstep(.06,.4,a)*(1.-step(.846,a)));
+   result+=vec3(1.,.42,.058)*exp(-delta*34.)*.64;
+   result+=mask*vec3(1.15,.84,.34);
+   result+=vec3(.20,.102,.038)*exp(-abs(radius-.803)*132.);
+   result+=fleck*.016;
+  }else{
+   vec3 stone=vec3(.61,.52,.46);
+   float metal=step(.5,side);
+   result=mix(stone,vec3(.87,.53,.21),metal)*(.55+.66*nl)+env*(.14+metal*.17);
+   result+=vec3(.98,.74,.34)*spec(N,V,sun,.25)*.84;
+   if(mode==6){
+    vec2 tiles=fract(pos.xz*vec2(2.,3.));
+    result=vec3(.24,.215,.28)*(.91+.07*step(.03,min(tiles.x,tiles.y)))+.1*env;
+   }
+   float vein=sin(78.*pos.x+3.4*sin(pos.y*29.+2.9*pos.x)+3.7*sin(29.*pos.z));
+   float gilded=mode==6?0.:metal;
+   result+=.036*vein+.045*env*(1.-gilded);
+   result+=vec3(.2,.12,.03)*gilded*pow(max(0.,cos(pos.x*15.+lamp.x)),16.);
+   result*=.94+.1*cos(pos.x*10.-pos.z*4.);
+   result+=fleck*.053;
+  }
+  colour=vec4(result,1.);return;
  }
  if(mode==1){
   // 离桌越高，光源投影越大且边缘越柔和。内层为接触阴影。
@@ -136,7 +272,12 @@ void main(){
   vec3 gloss=warm*spec1+cool*spec2+rim*.3;
   float path=dot(reflect(-V,N),normalize(vec3(.68,.15,.64)));
   float glint=exp(-138.*pow(abs(path-.53-.1*lamp.x),2.));
-  b+=gloss*(.115+.46*foil)+warm*foil*(.09+.38*glint);
+  vec3 pearl=.5+.5*cos(vec3(0.,2.094,4.188)+31.*path+dot(uv,vec2(5.,-3.)));
+  float pearly=smoothstep(.7,.98,min(base.r,base.g));
+  b+=gloss*(.092+.43*foil)+warm*foil*(.066+.24*glint);
+  b+=pearl*(foil*.22+pearly*.105)*glint;
+  b=mix(b,b*vec3(.96,.99,1.)+pearl*.086,pearly*.35);
+  b+=.20*vec3(1.,.84,.5)*pow(max(0.,cos(dot(p,vec2(5.,2.))+lamp.x*1.7+lamp.y*.64+lamp.z*.83)),94.)*foil;
   b+=bevel*(.24+.32*nl)*warm;
   b*=paper.z;
   b+=paper.w*warm*(.52*bevel+.052*glint);
@@ -169,11 +310,100 @@ function mesh(){
   for(let z of [0,-1])data.push(data[4*p],data[4*p+1],z,0);
   q(a,b,b+1,a+1)
  });
+ const cards=ix.length,ranges={};
+ function batch(name,build){
+  const offset=ix.length;build();ranges[name]=[ix.length-offset,offset*2]
+ }
+ function grid(nx,ny,fn){
+  const base=data.length/4;
+  for(let v=0;v<=ny;v++)for(let u=0;u<=nx;u++){
+   const a=base+v*(nx+1)+u;
+   data.push(...fn(u/nx,v/ny,u,v));
+   if(v<ny&&u<nx)q(a,a+1,a+nx+2,a+nx+1)
+  }
+ }
+ batch('figure',()=>grid(78,88,(x,y)=>[x,y,0,0]));
+ batch('desk',()=>{
+  const profile=[[0,0],[.25,0],[.79,0],[.813,.001],[.824,.007],[.84,.012],[.854,.01],[.87,.013],[.91,.01],[.971,.017],[.982,.022],[.99,.021],[1,.01],[1,-.027],[.994,-.041],[.986,-.055],[.936,-.066],[.922,-.133],[.942,-.15],[.942,-.18],[.91,-.197]];
+  grid(180,profile.length-1,(u,v,i,j)=>{const [r,y]=profile[j];return [r*cos(u*2*PI),y,r*sin(u*2*PI),1]})
+ });
+ batch('floor',()=>grid(1,1,(u,v)=>[u*6-3,-.41,v*5-3.4,0]));
+ batch('balcony',()=>{
+  const tau=2*PI;
+  // Broad curved balustrade with turned marble balusters, brass rails and finials
+  function rail(rad,high,rim,mat){
+   grid(102,10,(u,v)=>{
+    const a=(u-.5)*3.02,k=rad+rim*cos(tau*v);
+    return [k*sin(a),high+rim*sin(tau*v),-k*cos(a),mat]
+   })
+  }
+  rail(1.5,.062,.027,0);rail(1.5,.092,.014,1);rail(1.5,.025,.011,1);rail(1.5,-.28,.026,0);
+  function lathe(x,z,profile){
+   grid(14,profile.length-1,(u,v,i,j)=>{const [r,h,metal]=profile[j];return [x+r*cos(tau*u),h,z+r*sin(tau*u),metal]})
+  }
+  for(let i=-14;i<=14;i++){
+   const a=i*.096,x=1.50*sin(a),z=-1.50*cos(a);
+   lathe(x,z,[[.05,-.31,0],[.049,-.265,1],[.03,-.24,0],[.042,-.204,0],[.021,-.111,0],[.028,-.092,1],[.023,-.082,0],[.019,-.032,0],[.048,.024,1],[.04,.053,1]]);
+   if(i%4===0)lathe(x,z,[[.041,.062,1],[.039,.117,1],[.021,.124,0],[.037,.144,1],[.028,.169,1],[.001,.19,1]])
+  }
+  for(let dx of [-1,1])lathe(dx*1.466,-1.03,[[.124,-.42,0],[.12,.104,0],[.097,.128,1],[.114,.148,1],[.08,.16,0],[.073,1.82,0]])
+ });
  const quad=data.length/4;
  for(let p of [[-.5,-.75],[.5,-.75],[.5,.75],[-.5,.75]])data.push(...p,0,1);
  q(quad,quad+1,quad+2,quad+3);
- return {v:new Float32Array(data),i:new Uint16Array(ix)}
+ return {ranges,cards,v:new Float32Array(data),i:new Uint16Array(ix)}
 }
+function layout(w,h,s,t){
+ const g=s.fx?.before||s.g,n=g?g.players.length-1:0;
+ const portrait=w/h<1.09,compact=w<625;
+ const width=portrait?max(w*.58,min(w*.88,h*.58)):w*.473;
+ const cy=h*(portrait?.475:.508),ry=h*(portrait?.295:.232);
+ const far=cy-ry/1.302;
+ const spread=n<2?0:n===2?.442:n===3?.625:n===4?.686:n===5?.74:.776;
+ const seats=[],ev=s.fx?.ev;
+ const cast=[[],[1],[0,2],[0,1,2],[0,3,1,2],[0,3,1,6,2],[0,3,4,1,6,2],[0,3,4,1,5,6,2]][n];
+ 
+ for(let j=0;j<n;j++){
+  const slot=(s.view+j+1)%(n+1),f=n===1?0:(2*j/(n-1)-1);
+  const model=cast[j],extra=model>=3;
+  const progress=s.fx?.progress||0;
+  const role=ev?.by===slot&&ev.kind==='play',victim=ev?.target===slot&&(ev?.got?.length||L.rank(ev.id)===10)&&ev?.by!==slot;
+  const beat=(j*3+g.plays+slot*2)%7;
+  const surprise=ev?.kind==='play'&&(victim||L.rank(ev.id)===11&&slot===s.g.turn&&slot!==ev.by);
+  const happy=ev?.by!==slot&&!surprise&&ev?.kind==='play'&&(ev.got.length||ev.last||L.rank(ev.id)>=10)&&
+   (n<2||((j+g.steps)%n===0||n>4&&(j+g.steps)%n===3))&&progress>.29+beat*.034;
+  let pose=role&&progress<.73?3:surprise&&progress>.232+beat*.029?2:happy&&progress<.88+beat*.014?1:0;
+  if(extra&&pose>1)pose=role?1:0;
+  const index=extra?8:pose>=2?9:7,col=extra?model-3:model,row=pose%2;
+  const cols=extra?4:3,top=extra?(row?.505:0):(row?.5:0),bh=extra?.491:.492;
+  const tile=[(col+.005)/cols,top+.002,.99/cols,bh];
+  const x=w*.5+f*w*(n===2?.237:n===3?.316:n===4?.351:n<=5?.382:.416);
+  const nx=abs(x-w*.5)/width;
+  // Solve the far intersection of the projected tabletop at this seat.
+  const z=(.302*nx*nx-Math.sqrt(max(0,1-nx*nx*(1-.302*.302))))/(1+.302*.302*nx*nx);
+  const edge=cy+z*ry/(1-.302*z);
+  const span=n<=2?.355:n===3?.287:n===4?.265:(compact?1.235:1.074)/n;
+  const size=min(h*(portrait?.248:.299)*(1+.135*abs(f)),w*span);
+  const oscill=s.fxOn?sin(t*.002+j*2.7):0;
+  const anim=s.fxOn&&ev?sin(progress*PI):0;
+  const reach=role?anim:surprise?-anim*.54:happy?anim*.39:ev?.kind==='play'?anim*.145:0;
+  const pad=size*(n<4?.143:compact?.015:.081);
+  const y=edge-size*.5+pad-(compact&&n>4?7:0);
+  const hx=[.553,.467,.477,.526,.491,.489,.50][model];
+  const px=extra?(col===3?.792:.741):pose===3?[.418,.40,.281][model]:[.792,.712,.265][model];
+  const roll=(surprise?.117:role?-.08:.023+beat*.004)*anim+.012*oscill;
+  const angles=[-.054*f+.036*oscill,reach*.156+oscill*.021,roll,reach*.67+.053*oscill];
+  const paper=[hx,px,oscill*.009+reach*.019,-f*reach*.041];
+  const base=namesafe(g.players[slot]);
+  seats.push({x,y,w:size,slot,edge,tile,index,pose,model,angles,paper,name:base})
+ }
+ let wave=t*.000092*(g?g.dir:1);
+ if(ev?.kind==='play'&&L.rank(ev.id)===11)wave+=g.dir*.75*sin(PI*s.fx.progress);
+ return {cy,ry,rx:width,far,seats,phase:wave,dir:g?.dir||1,spread:spread*2}
+}
+function namesafe(p){return p.name}
+L.theater=layout;
+
 function studio(canvas,images,failed){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,depth:true,stencil:false,powerPreference:'high-performance'});
  if(!gl)throw Error('WebGL 2 unavailable');
@@ -192,14 +422,14 @@ function studio(canvas,images,failed){
   gl.linkProgram(p);
   if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
   gl.useProgram(p);
-  const u={};for(const id of ['pose','angles','paper','tile','lamp','mode','camera','paint','reversePrint'])u[id]=gl.getUniformLocation(p,id);
+  const u={};for(const id of ['pose','angles','paper','tile','lamp','mode','camera','paint','reversePrint','sky'])u[id]=gl.getUniformLocation(p,id);
   const geometry=mesh();
   for(const [target,data] of [[gl.ARRAY_BUFFER,geometry.v],[gl.ELEMENT_ARRAY_BUFFER,geometry.i]]){
    gl.bindBuffer(target,watch(gl.createBuffer(),'deleteBuffer'));gl.bufferData(target,data,gl.STATIC_DRAW)
   }
   gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);
   gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0);gl.vertexAttribPointer(1,1,gl.FLOAT,false,16,12);
-  gl.uniform1i(u.paint,0);gl.uniform1i(u.reversePrint,1);
+  gl.uniform1i(u.paint,0);gl.uniform1i(u.reversePrint,1);gl.uniform1i(u.sky,2);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
   const tex=images.map(img=>{
    const t=watch(gl.createTexture(),'deleteTexture');gl.bindTexture(gl.TEXTURE_2D,t);
@@ -210,9 +440,10 @@ function studio(canvas,images,failed){
    gl.generateMipmap(gl.TEXTURE_2D);return t
   });
   if(gl.getError()!==gl.NO_ERROR)throw Error('Texture initialization failed');
+  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,tex[5]);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tex[4]);gl.activeTexture(gl.TEXTURE0);
-  const count=geometry.i.length-6;
-  const quad=()=>gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,count*2);
+  const count=geometry.cards;
+  const quad=()=>gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,(geometry.i.length-6)*2);
   const uniform=(key,...v)=>gl.uniform4f(u[key],...v);
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   gl.enable(gl.BLEND);gl.depthFunc(gl.LEQUAL);
@@ -227,7 +458,40 @@ function studio(canvas,images,failed){
    const m=L.viewRoom(w,h);
    gl.bindTexture(gl.TEXTURE_2D,tex[m.index]);
    uniform('tile',m.x+X*.004,m.y+Y*.006,m.w,m.h);
-   gl.uniform1i(u.mode,0);quad()
+   gl.uniform1i(u.mode,0);quad();
+   const a=layout(w,h,s,t);
+   const draw=(kind,name)=>{
+    const [len,start]=geometry.ranges[name];
+    gl.uniform1i(u.mode,kind);
+    gl.drawElements(gl.TRIANGLES,len,gl.UNSIGNED_SHORT,start)
+   };
+   const tablePose=()=>uniform('pose',w*.5,a.cy,a.rx,a.ry);
+   tablePose();
+   gl.enable(gl.DEPTH_TEST);gl.depthRange(.72,.98);
+   if(w/h>1.18)draw(6,'floor');
+   if(w/h<1.18)uniform('pose',w*.5,a.cy,a.rx,a.ry*.84);
+   draw(5,'balcony');
+   gl.disable(gl.DEPTH_TEST);
+   for(const v of a.seats){
+    gl.bindTexture(gl.TEXTURE_2D,tex[v.index]);
+    uniform('tile',...v.tile);
+    uniform('pose',v.x,v.y,v.w,v.w);
+    uniform('paper',...v.paper);uniform('angles',...v.angles);draw(3,'figure')
+   }
+   tablePose();gl.enable(gl.DEPTH_TEST);gl.depthRange(.21,.55);
+   gl.bindTexture(gl.TEXTURE_2D,tex[10]);uniform('angles',a.dir,a.phase,a.spread,a.seats.length);
+   draw(4,'desk');
+   gl.clear(gl.DEPTH_BUFFER_BIT);
+   gl.disable(gl.DEPTH_TEST);
+   gl.uniform1i(u.mode,7);
+   uniform('paper',w*.5,a.cy,a.rx,a.ry);
+   for(const v of a.seats){
+    gl.bindTexture(gl.TEXTURE_2D,tex[v.index]);
+    uniform('tile',...v.tile);
+    uniform('pose',v.x,v.edge-.03*v.w,v.w*1.035,v.w*.71);
+    quad()
+   }
+   gl.bindTexture(gl.TEXTURE_2D,tex[4]);
   }
   function card(id,x,y,w,r,opt){
    const k=opt.kind||'hand',deck=k==='deck',table=deck||k==='pile',air=k==='air',spread=k==='fan';
@@ -260,8 +524,8 @@ function studio(canvas,images,failed){
     if(pick||opt.hot)shadow(.31+pick*.18,0,0,.086,true)
    }
    gl.enable(gl.DEPTH_TEST);gl.uniform1i(u.mode,2);
-   const order=1-(++idx)/100;
-   gl.depthRange(order,order+.0095);
+   const order=1-(++idx)/108;
+   gl.depthRange(order,order+.009);
    const type=id<0?4:L.suit(id),j=id<0?0:type===4?1:L.rank(id)-1;
    gl.bindTexture(gl.TEXTURE_2D,tex[type]);
    uniform('tile',...(type===4?[j/2,0,.5,1]:[j%4/4,Math.floor(j/4)/3,.25,1/3]));
@@ -278,7 +542,7 @@ function studio(canvas,images,failed){
 }
 L.viewRoom=function(W,H){
  const ratio=W/H,portrait=ratio<.9,index=portrait?6:5;
- const w=min(.986,ratio/(portrait?.51:1.4)),h=.976;
+ const w=min(.986,ratio/(portrait?.71:1.23)),h=.976;
  return {index,w,h,x:(1-w)/2,y:(1-h)/2}
 };
 L.createStudio=studio;

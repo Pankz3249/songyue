@@ -3,6 +3,8 @@
  'use strict';
  const landing=!!document.querySelector('main .grid a[href="./go.html"]');
  const $=id=>document.getElementById(id);
+ // Resolve the common catalog relative to this script, even on a nested standalone page.
+ const musicRoot=new URL('.',document.currentScript?.src||location.href);
  const pref='songyue.music.2';
  const mobile=!!navigator.userAgentData?.mobile||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||
   (navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse),(hover:none)').matches);
@@ -29,11 +31,11 @@
  }
  const parentHub=hub;
  function makePlayer(){
-  const songs=[{id:0,name:'烟花巷',url:'./Yanhuaxiang.mp3'+(/^https?:$/.test(location.protocol)?'?v=3.1':'')},{id:1,name:'松间月',url:'./Song-Jian-Yue.mp3'}];
+  const songs=[{id:0,name:'烟花巷',url:new URL('Yanhuaxiang.mp3',musicRoot).href+(/^https?:$/.test(location.protocol)?'?v=3.1':'')},{id:1,name:'松间月',url:new URL('Song-Jian-Yue.mp3',musicRoot).href}];
   for(const v of Array.isArray(window.SONGYUE_MUSIC)?window.SONGYUE_MUSIC:[]){
    if(!v||typeof v.file!=='string'||!v.file||/^(?:[a-z]+:|\/)|\\|\.\./i.test(v.file))continue;
    const id='site:'+v.file;
-   if(!songs.some(t=>t.id===id))songs.push({id,name:String(v.name||v.file),url:'./'+v.file,site:true});
+   if(!songs.some(t=>t.id===id))songs.push({id,name:String(v.name||v.file),url:new URL('./'+v.file,musicRoot).href,site:true});
   }
   const settings={enabled:true,volume:80,track:window.SONGYUE_FIRST_SONG&&songs[2]?songs[2].id:0};
   try{
@@ -63,6 +65,7 @@
    pause();
   }
   function play(explicit=false){
+   if(window.songyueBoss?.hidden)return;
    if(mobile){
     if(document.hidden||pagePaused&&!explicit)return;
     if(explicit)pagePaused=false;
@@ -78,6 +81,17 @@
    };
    try{track.play()?.catch(fail)}catch(e){fail(e)}
   }
+  let resumeMusic=false;
+  window.songyueBoss?.subscribe(covered=>{
+   if(covered){
+    resumeMusic=settings.enabled&&(!track.paused||wants);
+    ++nonce;wants=false;track.muted=true;track.pause();
+   }else{
+    track.muted=false;
+    if(resumeMusic&&settings.enabled)play();
+    resumeMusic=false;
+   }
+  });
   function volume(v){settings.volume=Math.min(100,Math.max(1,+v||1));try{track.volume=settings.volume/100}catch{}keep();update()}
   function switchTo(id,explicit=false){
    const next=songs.find(t=>t.id===id)||songs[0];
@@ -109,7 +123,7 @@
   async function restore(){
    try{
     if(!window.indexedDB)throw Error('no database');
-    const scope=new URL('.',location.href).pathname;
+    const scope=musicRoot.pathname;
     db=await new Promise((resolve,reject)=>{
      const req=indexedDB.open('songyue-audio:'+scope,1);
      req.onupgradeneeded=()=>req.result.createObjectStore('audio',{keyPath:'id'});
@@ -327,9 +341,9 @@
  more.addEventListener('click',()=>expand(panel.hidden));
  slider.addEventListener('input',()=>{player.volume(slider.value);player.wake()});
  document.addEventListener('click',ev=>{
-  if(ev.target.closest('#musicDesk')||ev.target.closest('#homeImport'))return;
+  if(ev.target.closest('[data-quiet-ui]')||ev.target.closest('#musicDesk')||ev.target.closest('#homeImport'))return;
   expand(false);
-  if(mobile&&ev.target.closest('.grid a, .onlineQuick a, #handbook, #stopSwitch, #directPage, #home'))return;
+  if(mobile&&ev.target.closest('.grid a, .onlineQuick a, [data-game-route], #handbook, #stopSwitch, #directPage, #home'))return;
   player.wake();
  },true);
  document.addEventListener('keydown',ev=>{
@@ -338,10 +352,13 @@
    if(ev.key.startsWith('Arrow'))ev.stopPropagation();
    return;
   }
-  if(ev.key==='Escape')expand(false);
+  if(ev.key==='Escape'&&!panel.hidden){expand(false);ev.preventDefault()}
   if(!ev.ctrlKey&&!ev.altKey&&!ev.metaKey&&['Enter',' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(ev.key))player.wake();
  },true);
- if(parentHub){
+ if(parentHub&&!$('home')){
+  window.songyueReturnHome=()=>parentHub.home();
+  parentHub.ready?.(window);
+ }else if(parentHub){
   const exit=$('home').onclick;
   $('home').onclick=()=>{if(document.body.dataset.view==='hall')parentHub.home();else exit()};
  }
@@ -368,7 +385,7 @@
   clearTimeout(timeout);
   if(!frame)return;
   disconnect?.();disconnect=null;
-  try{frame.contentWindow.songyueDetach?.();frame.contentWindow.songCloudDetach?.();frame.contentWindow.songGame?.detach?.()}catch{}
+  try{frame.contentWindow.songyueQuickDetach?.();frame.contentWindow.songyueDetach?.();frame.contentWindow.songCloudDetach?.();frame.contentWindow.songGame?.detach?.()}catch{}
   frame.remove();frame=null;
  }
  function ready(child){
@@ -376,34 +393,35 @@
   clearTimeout(timeout);
   frame.style.visibility='visible';
   cover.hidden=true;
-  frame.focus({preventScroll:true});
+  if(!window.songyueBoss?.hidden)frame.focus({preventScroll:true});
   resumeView();
  }
  function draw(){
   const [route,invite]=location.hash.slice(1).split('#',2),online=route.endsWith('-online'),kind=route.replace(/-online$/,'');
   resumeView=player.checkpoint();
   retire();
-  const inGame=kind==='go'||kind==='gomoku';
+  const extra=window.songyuePages?.get(kind);
+  const inGame=!!extra||kind==='go'||kind==='gomoku';
   main.hidden=inGame;cover.hidden=!inGame;
   document.documentElement.classList.toggle('inGame',inGame);
-  if(!inGame){document.title=title;resumeView();return}
-  const caption=kind==='go'?'技能围棋':'技能五子棋';
+  if(!inGame){if(window.songyueBoss)window.songyueBoss.title(title);else document.title=title;resumeView();return}
+  const caption=extra?.caption||(kind==='go'?'技能围棋':'技能五子棋');
   $('switchTitle').textContent=caption;
   const token=/^(room|direct)=/.test(invite||'')?'#'+invite:online?'#online':'';
   if(invite)history.replaceState(history.state,'',location.pathname+location.search+'#'+route);
-  const page='./'+kind+'.html';
-  direct.href=page+'?standalone=1&v=570'+token;direct.hidden=true;
+  const page=extra?.page||'./'+kind+'.html',version=extra?.version||'602';
+  direct.href=page+'?standalone=1&v='+version+token;direct.hidden=true;
   frame=document.createElement('iframe');
   const panel=frame;
   frame.id='gamePage';frame.style.visibility='hidden';
   frame.title=caption;frame.allow='autoplay; clipboard-write';if(local)frame.name='songyue-local';
-  frame.src=page+(local?'':'?v=570')+token;
+  frame.src=page+(local?'':'?v='+version)+token;
   frame.addEventListener('load',()=>{
    if(frame!==panel||cover.hidden)return;
    try{if(panel.contentWindow.songGame)return ready(panel.contentWindow)}catch{}
    direct.hidden=false;
   });
-  document.title=caption+' · 松月棋社';
+  if(window.songyueBoss)window.songyueBoss.title(caption+' · 松月棋社');else document.title=caption+' · 松月棋社';
   timeout=setTimeout(()=>{direct.hidden=false},3500);
   document.body.appendChild(frame);
  }
@@ -413,10 +431,10 @@
  }
  window.songyueHub={player,home,ready};
  $('stopSwitch').onclick=home;
- for(const a of main.querySelectorAll('.grid a, .onlineQuick a'))a.addEventListener('click',e=>{
+ for(const a of main.querySelectorAll('.grid a, .onlineQuick a, a[data-game-route]'))a.addEventListener('click',e=>{
   if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
   e.preventDefault();
-  const href=a.getAttribute('href'),kind=(href.includes('gomoku')?'gomoku':'go')+(href.includes('#online')?'-online':'');
+  const href=a.getAttribute('href'),kind=a.dataset.gameRoute||(href.includes('gomoku')?'gomoku':'go')+(href.includes('#online')?'-online':'');
   history.pushState({songyue:true},'','#'+kind);draw();
  });
  window.addEventListener('popstate',draw);

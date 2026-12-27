@@ -1,23 +1,25 @@
 (function(L){
 'use strict';
 const $=id=>document.getElementById(id);
+const desk=$('musicDesk');
 const stage=$('stage'),controls=$('controls'),status=$('status'),boot=$('boot');
 const canvas=$('ink'),ctx=canvas.getContext('2d',{alpha:true});
 const key='songyue.liuguang.1';
 const copy=obj=>JSON.parse(JSON.stringify(obj));
 const s={
- config:{n:4,h:1,fast:false,simple:true},sound:true,fxOn:false,loading:false,reason:'',lookX:0,lookY:0,
+ resolution:'auto',online:false,config:{n:4,h:1,fast:false,simple:true},sound:true,fxOn:false,loading:false,reason:'',lookX:0,lookY:0,
  page:0,view:0,history:0,pick:null,focus:null,hover:null,press:null,warning:false,gate:false,
  g:null,save:null,fx:null,popup:null,toast:null,victory:0
 };
 let W=0,H=0,images,spots,zones=[],dirty=true,clock=0,last=0,painted=-100,wait=0,ac,noise;
+let net;
 let world=null,worldCanvas=null,lightImages,request=0,pending=null,quality=null,mouseX=0,mouseY=0;
 const reduced=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const coarse=!!window.matchMedia?.('(pointer: coarse)').matches;
 let use3D=!reduced&&!coarse&&(navigator.hardwareConcurrency||6)>=4&&(navigator.deviceMemory||6)>=4;
 function store(){
  try{
-  localStorage.setItem(key,JSON.stringify({config:s.config,quality,fxOn:s.fxOn,sound:s.sound,game:s.save}));
+  localStorage.setItem(key,JSON.stringify({resolution:s.resolution,config:s.config,quality,fxOn:s.fxOn,sound:s.sound,game:s.save}));
   s.warning=false;
  }catch{s.warning=true}
 }
@@ -29,6 +31,7 @@ function restore(){
   if(Number.isInteger(cfg?.n)&&cfg.n>=2&&cfg.n<=8&&Number.isInteger(cfg.h)&&cfg.h>=1&&cfg.h<=cfg.n){
    s.config={n:cfg.n,h:cfg.h,fast:!!cfg.fast,simple:cfg.simple!==false}
   }
+  if(['auto','1080','1440','2160'].includes(data.resolution))s.resolution=data.resolution;
   if(['high','low'].includes(data.quality)){
    quality=data.quality;use3D=quality==='high'
   }else if(data.fxOn===false)use3D=false;
@@ -40,10 +43,14 @@ function measure(){
  const {width:w,height:h}=stage.getBoundingClientRect();
  if(w<=0||h<=0)return;
  const scale=Math.max(360/w,500/h,Math.min(1,1440/w,1060/h));
- const dpr=world?Math.min(Math.max(window.devicePixelRatio||1,1.4),2.25,Math.sqrt(4300000/(w*h))):
-   Math.min(window.devicePixelRatio||1,1.45,Math.sqrt(1450000/(w*h)));
+ const ratio=w/h;
+ const native=window.devicePixelRatio||1;
+ const scale3=s.resolution==='auto'?Math.max(native,Math.min(1.38,1792/Math.max(w,h))):
+   Math.min(Number(s.resolution)/Math.min(w,h),Number(s.resolution)*16/9/Math.max(w,h));
+ const dpr=world?Math.min(scale3,Math.sqrt(8294400/(w*h)),4096/Math.max(w,h)):Math.min(native,1.55,Math.sqrt(2073600/(w*h)));
  W=w*scale;H=h*scale;
- canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+ canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));
+ s.pixels=canvas.width+' × '+canvas.height;
  if(worldCanvas){worldCanvas.width=canvas.width;worldCanvas.height=canvas.height}
  ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
  ctx.imageSmoothingQuality='high';
@@ -58,7 +65,7 @@ function loadStudio(){
   const tag=document.createElement('script');
   tag.onload=()=>{tag.remove();pending=null;L.studio?resolve():reject(Error('Missing images'))};
   tag.onerror=()=>{tag.remove();pending=null;reject(Error('Image script unavailable'))};
-  tag.src='studio.js?v=590';document.head.appendChild(tag);
+  tag.src='studio.js?v=600';document.head.appendChild(tag);
  });
  return pending
 }
@@ -117,7 +124,7 @@ stage.addEventListener('pointermove',e=>{
 stage.addEventListener('pointerleave',()=>{mouseX=mouseY=0});
 // 短噪声包络模拟纸牌翻动、落桌和烟花。声音只在牌局前台播放。
 function enableSound(){
- if(!s.sound)return;
+ if(!s.sound||window.songyueBoss?.hidden)return;
  try{
   if(!ac){
    const Context=window.AudioContext||window.webkitAudioContext;
@@ -131,7 +138,7 @@ function enableSound(){
  }catch{}
 }
 function swoosh(freq=2600,duration=.08,volume=.09,delay=0){
- if(!s.sound||!noise||document.hidden)return;
+ if(!s.sound||!noise||document.hidden||window.songyueBoss?.hidden)return;
  try{
   const src=ac.createBufferSource(),b=ac.createBiquadFilter(),amp=ac.createGain(),t=ac.currentTime+delay;
   src.buffer=noise;b.type='bandpass';b.frequency.setValueAtTime(freq,t);
@@ -167,6 +174,25 @@ function start(resume=false){
  }else incoming(-1);
  if(s.warning)toast('本机存档不可用，请勿关闭页面');
 }
+function receive(v,source,animate,first){
+ const old=s.g;
+ s.online=true;s.view=v.seat;s.code=v.code;s.roster=v.roster;s.g=v.game;s.gate=false;s.fx=null;
+ s.drag=null;s.pick=null;s.focus=null;s.page=0;s.toast=null;
+ s.popup=null;dirty=true;
+ if(s.fxOn&&first&&v.seq===0){
+  s.fx={before:s.g,type:'deal',start:clock,progress:0,duration:980}
+ }else if(animate&&v.ev&&old&&s.fxOn){
+  s.fx={before:old,ev:v.ev,type:v.ev.kind,start:clock,duration:v.ev.got.length?820:610,progress:0,source:v.ev.by===s.view?source:null};
+  swoosh(2400,.19,.13)
+ }else incoming(-1);
+ paint()
+}
+if(L.network)net=L.network({
+ config:()=>s.config,receive,toast,
+ roster:v=>{s.roster=v.roster;dirty=true},
+ link:on=>{if(s.disconnected!==!on){s.disconnected=!on;dirty=true;if(!on)toast('连接中断，正在重连')}},
+ home:()=>{s.online=false;s.disconnected=false;lobby();paint()}
+});
 function incoming(previous){
  const g=s.g,active=g.players[g.turn];
  s.fx=null;s.pick=null;s.focus=null;dirty=true;
@@ -174,6 +200,10 @@ function incoming(previous){
   s.victory=clock;s.gate=g.h>1;
   if(g.winner>=0)for(let j=0;j<4;j++){swoosh(215,.36,.33,j*.21);swoosh(4850,.43,.081,j*.21+.045)}
   return;
+ }
+ if(s.online){
+  if(s.view===g.turn){s.pick=g.phase==='drawn'?g.drawn:null;s.focus=s.pick??L.legal(g)[0]??null}
+  return
  }
  if(active.bot){s.gate=g.h>1;wait=s.config.fast?255:780}
  else{
@@ -186,6 +216,10 @@ function incoming(previous){
  }
 }
 function act(cmd,source){
+ if(s.online){
+  if(net.busy()||s.disconnected)return;
+  s.popup=null;dirty=true;net.move(cmd,source);return
+ }
  const g=s.g,before=copy(g),ev=L.act(g,cmd);
  if(!ev)return;
  s.popup=null;s.toast=null;dirty=true;
@@ -203,17 +237,21 @@ function play(source){
  else act({kind:'play',id:s.pick},source)
 }
 function click(id){
- if(document.hidden||!zones.some(z=>z.id===id))return;
+ if(document.hidden||window.songyueBoss?.hidden||!zones.some(z=>z.id===id))return;
  s.drag=null;s.press=null;s.hover=null;s.toast=null;dirty=true;
  const cfg=s.config,g=s.g;
  if(id==='sound')s.sound=!s.sound;
  enableSound();
  if(!['play','deck','draw'].includes(id))swoosh(1650,.057,.072);
- if(id==='exit'){
+ if(id==='network'||id==='room'||(s.online&&['exit','again','lobby','speed'].includes(id))){net.form();return}
+ else if(id==='exit'){
   if(g)s.popup='menu';
+  else if(window.songyueReturnHome)window.songyueReturnHome();
   else location.href='../index.html';
  }else if(id==='quality'){s.popup='quality'}
- else if(id==='low'||id==='high'){changeQuality(id==='high')}
+ else if(id.startsWith('res-')){
+  s.resolution=id.slice(4);measure();settings()
+ }else if(id==='low'||id==='high'){changeQuality(id==='high')}
  else if(id==='type0'||id==='type1'){cfg.simple=id==='type0';settings()}
  else if(id==='help'||id==='log'){
   s.popup=id;s.history=0
@@ -244,6 +282,7 @@ function click(id){
  else if(id==='deck'||id==='draw'||id==='pass')act({kind:id==='pass'?'pass':'draw'});
  paint()
 }
+let activeDrag=null;
 const buttons=new Map();
 // Capture the pointer on the physical card, not the draw pile underneath it.
 // Cancelling or rotating the screen never commits a move.
@@ -263,9 +302,10 @@ function dragControl(b,id){
   if(!e||!world||e.button!==0||!e.isPrimary||s.fx||s.popup||!spots.cards[i])return;
   b.setPointerCapture(e.pointerId);
   gesture={...point(e),pointer:e.pointerId,origin:spots.cards[i],g:s.g};
+  activeDrag=()=>{blockClick=true;gesture=null;activeDrag=null}
  };
  b.onpointermove=e=>{
-  if(!gesture||gesture.pointer!==e.pointerId||s.g!==gesture.g||!world||s.fx||s.popup||s.gate)return;
+  if(window.songyueBoss?.hidden||!gesture||gesture.pointer!==e.pointerId||s.g!==gesture.g||!world||s.fx||s.popup||s.gate)return;
   const q=point(e),dx=q.x-gesture.x,dy=q.y-gesture.y;
   if(!s.drag&&Math.hypot(dx,dy)<10)return;
   blockClick=true;
@@ -282,10 +322,10 @@ function dragControl(b,id){
   if(drop&&s.drag&&e)b.onpointermove(e);
   const d=s.drag;
   s.press=null;s.drag=null;dirty=true;
-  if(drop&&gesture&&gesture.g===s.g&&d?.id===i&&d.ready&&!document.hidden&&world&&!s.fx&&!s.popup&&!s.gate&&L.legal(s.g).includes(i)){
+  if(drop&&!window.songyueBoss?.hidden&&gesture&&gesture.g===s.g&&d?.id===i&&d.ready&&!document.hidden&&world&&!s.fx&&!s.popup&&!s.gate&&L.legal(s.g).includes(i)){
    s.pick=i;enableSound();play(d);paint()
   }
-  gesture=null;
+  gesture=null;activeDrag=null;
  }
  b.onpointerup=e=>end(e,true);
  b.onlostpointercapture=b.onpointercancel=e=>{if(gesture)end(e,false)};
@@ -315,7 +355,7 @@ function controlsFor(list){
  }
 }
 function paint(){
- if(!images||!W||!H)return;
+ if(window.songyueBoss?.hidden||!images||!W||!H)return;
  let r;
  try{r=L.render(ctx,W,H,images,s,clock,world)}
  catch(e){
@@ -323,6 +363,14 @@ function paint(){
   console.warn('3D',e.message);staticMode('已切换到静态画面');return
  }
  spots=r.spots;zones=r.zones;
+ if(desk){
+  const m=spots.music;
+  if(desk.hidden===!!m)desk.hidden=!m;
+  if(m){
+   const pos='left:'+m.x/W*100+'%;top:'+m.y/H*100+'%;width:'+m.w/W*100+'%;height:'+m.h/H*100+'%';
+   if(desk.dataset.pos!==pos){desk.style.cssText=pos;desk.dataset.pos=pos}
+  }
+ }
  if(spots.capacity){s.page=spots.page;s.focus=null}
  controlsFor(zones);
  const g=s.g;
@@ -334,7 +382,7 @@ function paint(){
 function frame(timestamp){
  const dt=last?Math.max(0,Math.min(80,timestamp-last)):0;
  last=timestamp;
- if(!document.hidden){
+ if(!document.hidden&&!window.songyueBoss?.hidden){
   clock+=dt;
   if(s.toast&&clock>s.toast.end){s.toast=null;dirty=true}
   const g=s.g;
@@ -342,7 +390,7 @@ function frame(timestamp){
   else if(s.fx){
    s.fx.progress=(clock-s.fx.start)/s.fx.duration;
    if(s.fx.progress>=1)incoming(s.fx.ev?.by??-1);
-  }else if(g&&!s.popup&&g.phase!=='end'&&g.players[g.turn].bot){
+  }else if(!s.online&&g&&!s.popup&&g.phase!=='end'&&g.players[g.turn].bot){
    wait-=dt;
    if(wait<=0)act(L.bot(g))
   }
@@ -365,7 +413,7 @@ function conceal(){
 }
 function wake(){
  last=0;measure();paint();
- if(s.sound&&ac?.state==='suspended')ac.resume().catch(()=>{});
+ if(!window.songyueBoss?.hidden&&s.sound&&ac?.state==='suspended')ac.resume().catch(()=>{});
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)conceal();else wake()});
 window.addEventListener('pagehide',conceal);
@@ -373,17 +421,24 @@ window.addEventListener('pageshow',wake);
 window.addEventListener('resize',measure);
 if(window.ResizeObserver)new ResizeObserver(measure).observe(stage);
 window.addEventListener('keydown',e=>{
- if(e.repeat||e.key!=='Escape')return;
+ if(e.defaultPrevented||e.target?.closest?.('#musicDesk')||$('net')?.open||e.repeat||e.key!=='Escape')return;
  if(s.popup)click('close');else if(s.g)click('exit');
 });
 function load(name,embedded=false){
  return new Promise((resolve,reject)=>{
-  const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=embedded?name:name+'.webp'
+  const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=embedded?name:name+'.webp?v=600'
  })
 }
+window.songyueBoss?.subscribe(covered=>{
+ last=0;s.drag=null;s.press=null;dirty=true;
+ if(covered){
+  activeDrag?.();
+  if(ac?.state==='running')ac.suspend().catch(()=>{});
+ }else if(s.online&&s.fx)incoming(-1)
+});
 restore();measure();
-Promise.all(['deck0','deck1','deck2','deck3','deck4','room','room-v'].map(n=>load(n))).then(imgs=>{
- lightImages=images=imgs;paint();boot.remove();requestAnimationFrame(frame);if(use3D)highMode()
+Promise.all(['deck0','deck1','deck2','deck3','deck4','room','room-v','people','guests','reaction','stone'].map(n=>load(n))).then(imgs=>{
+ lightImages=images=imgs;paint();boot.remove();requestAnimationFrame(frame);if(use3D)highMode();if(net&&location.hash?.includes('join='))net.form()
 }).catch(()=>{
  boot.innerHTML='牌桌载入失败，请检查文件是否完整解压。<br><a href="./index.html">重试</a>　<a href="../index.html">返回棋社</a>'
 });

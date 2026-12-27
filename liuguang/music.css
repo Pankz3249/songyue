@@ -1,0 +1,43 @@
+#musicDesk{display:inline-flex;align-items:center;position:relative;gap:0;flex:none;color:#efd5a1;vertical-align:middle;z-index:5}
+#musicDesk button{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:#dfd8c3;background:none;border:0;padding:0;cursor:pointer;border-radius:5px;font:500 14px/1.3 "PingFang SC","Microsoft YaHei",sans-serif;min-width:0;height:36px;min-height:0}
+#musicDesk button:focus-visible,#musicDesk input:focus-visible{outline:2px solid #fdd993;outline-offset:2px}
+#musicDesk #musicSwitch{padding:0 4px}
+#musicDesk #musicMore{padding:0 3px;width:20px}
+#musicDesk button:hover,#musicDesk #musicSwitch.on{color:#95e6ce}
+#musicDesk #musicSwitch.unavailable{color:#ffad86}
+#musicDesk .note{height:20px;width:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#musicSwitch.on .musicCut{display:none}
+#musicMore svg{width:12px;height:12px;transition:transform .17s}
+#musicMore[aria-expanded=true] svg{transform:rotate(180deg)}
+#musicSettings{position:absolute;top:calc(100% + 8px);right:-14px;display:grid;width:234px;gap:8px;padding:16px;color:#fae1b0;font:14px/1.5 "PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:0;background:#102c2d;border:1px solid #b6975d;border-radius:10px;box-shadow:0 14px 42px #0006;text-shadow:none;text-align:left}
+#musicSettings[hidden]{display:none}
+#musicSettings label{display:flex;align-items:center;justify-content:space-between;color:#c8dfd9;font-size:12px}
+#musicVolume{display:block;width:100%;height:24px;cursor:pointer;accent-color:#e4be7e;margin:0}
+#musicSettings .songs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#musicDesk .songs button{border:1px solid #d8bc7840;padding:3px;color:#ebe2d0}
+#musicDesk .songs button[aria-pressed=true]{color:#fbda94;border-color:#e6c98788;background:#b3913922}
+#musicDesk #musicSettings{width:min(306px,90vw);padding:15px;max-height:76vh;max-height:min(76dvh,500px);overflow-y:auto;overscroll-behavior:contain;box-shadow:0 18px 46px #041817aa;gap:10px}
+#musicSettings #musicState,#musicLabel{max-width:100%;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#musicSettings #myMusic{display:block;min-width:0;width:100%;font:inherit;font-size:16px;background:#112c2b;color:#f7e6c0;border-radius:7px;padding:7px 10px;border:1px solid #b1c6ac55}
+#musicSettings .fileButtons{display:flex;gap:8px}
+#musicDesk #musicSettings button{font-size:14px;min-height:36px;height:auto;line-height:1.32;padding:7px}
+#musicDesk #musicSettings #addMusic{flex:1;color:#102c2d;background:#f4d393}
+#musicDesk #musicSettings #delMusic{border:1px solid #f29e82aa;color:#ffbfaa}
+#musicNote{display:block;color:#a7c8bc;line-height:1.45;font:12px/1.5 sans-serif;text-align:left;white-space:normal}
+#musicDesk #musicSettings{grid-template-columns:minmax(0,1fr)}
+#musicDesk .fileButtons [hidden],#musicDesk #songFiles[hidden]{display:none!important}
+#musicDesk #musicSettings:not([hidden]){display:grid}
+#musicSettings #myMusic{max-width:100%;text-overflow:ellipsis}
+#musicSettings #musicNote{white-space:normal;display:block}
+#musicDesk #musicSettings .fileButtons{min-width:0}
+#musicSettings #songSeek{width:100%;margin:0;min-height:26px;accent-color:#76dfc3;touch-action:pan-y;cursor:pointer}
+#musicSettings #songTime{font-variant-numeric:tabular-nums;color:#ffe1a0}
+#musicDesk{position:absolute;color:#ffe3a6;filter:none}
+#musicDesk[hidden]{display:none}
+#musicDesk>#musicSwitch,#musicDesk>#musicMore{height:100%;color:inherit;filter:drop-shadow(0 1px 3px #091129)}
+#musicDesk>#musicSwitch{width:54%}
+#musicDesk>#musicMore{width:46%}
+#musicDesk>#musicMore svg{width:15px;height:15px}
+#musicDesk #musicSettings{right:0;max-height:calc(100svh - 88px - env(safe-area-inset-top) - env(safe-area-inset-bottom));touch-action:pan-y}
+#musicDesk #musicVolume{touch-action:pan-y}
+#musicDesk .note{width:22px;height:22px}

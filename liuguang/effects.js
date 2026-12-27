@@ -108,6 +108,64 @@ function airborne(k,id,at,u,turn,landing,rebound=0){
  k.card(id,at.x,at.y,at.w,at.r,{kind:'air',yaw,pitch,
   lift:.008+up*.81+rebound*.2,bend:.002+.15*up-.083*rebound})
 }
+// The reverse follows the *new* direction. A penalty fans out towards
+// the actual recipient, including the local hand on the near edge.
+function actionLight(k,e,p){
+ if(p<=0||p>=1)return;
+ const {c,spots,ellipse,poly,star,text,s,H,W}=k;
+ const rank=L.rank(e.id);
+ if(rank<10||rank>12)return;
+ const {top,seats}=spots,b=seats[e.target],x=top.x,y=top.y;
+ const w=min(top.w,W*.172),q=1-(1-p)**2,alpha=min(1,p*8,(1-p)*4);
+ c.save();c.globalCompositeOperation='lighter';
+ if(rank===11){
+  const dir=s.g.dir,r=w*(.76+.63*q),tilt=.57;
+  c.translate(x,y);c.scale(1,tilt);
+  for(let side=0;side<2;side++){
+   const t=dir*(q*3.51+.12)+side*PI;
+   const tint=side?'#59dfff':'#ffad49';
+   const points=[];
+   for(let i=0;i<=40;i++){
+    const a=t-(1-i/40)*dir*2.44;
+    points.push([cos(a)*r,sin(a)*r]);
+    if(i%4===0)star(cos(a)*r*1.124,sin(a)*r*1.124,w*.037,tint)
+   }
+   c.globalAlpha=alpha*.38;poly(points,null,tint,w*.16);
+   c.globalAlpha=alpha;poly(points,null,tint,w*.075);poly(points,null,'#fff6be',w*.021);
+   c.save();c.translate(r*cos(t),r*sin(t));c.rotate(t);c.scale(1,dir);
+   poly([[-w*.168,-w*.078],[0,w*.261],[w*.168,-w*.078],[0,0]],'#fff7cd');
+   star(0,.05*w,w*.133,'#fff3c5');c.restore()
+  }
+ }else if(rank===12){
+  const end={x:b.x,y:b.y+(e.target===s.view?-.37:.29)*w};
+  for(let j=0;j<e.got.length;j++){
+   const u=clamp((p-j*.16)/.57);
+   if(!u)continue;
+   const pts=[];
+   for(let i=0;i<=24;i++){
+    const v=clamp(u-(24-i)/38),off=sin(v*PI)*(j?1:-1)*w;
+    pts.push([mix(x,end.x,v)+off*.48,mix(y,end.y,v)-w*.42*sin(PI*v)+off*.26])
+   }
+   c.globalAlpha=alpha*(1-u*.78)*.62;
+   poly(pts,null,'#ff522e',w*.105);
+   c.globalAlpha*=1.4;poly(pts,null,'#ffdb8e',w*.026);
+   star(...pts[24],w*.129,'#ffb836');
+   if(u>=1)burst(k,end.x,end.y,w*.65,clamp((p-.57-j*.16)*3),'#ff8e48',true,j+1)
+  }
+  if(p>.42){
+   c.globalAlpha=alpha;c.globalCompositeOperation='source-over';
+   c.shadowColor='#ac2d06';c.shadowBlur=9;
+   text('+'+e.got.length,end.x+min(w*.42,W*.048),max(48,min(H-55,end.y-38*(p-.42))),max(24,w*.34),'#fff2b5',900)
+  }
+ }else{
+  c.globalAlpha=alpha;c.translate(x,y);c.rotate(-.91+.26*q);
+  const r=w*(.95-.25*q);
+  ellipse(0,0,r,r,null,'#ff8f57',w*.072);
+  poly([[-r,0],[r,0]],null,'#ffbe74',w*.094);
+  star(r,0,.18*w,'#fff4b3')
+ }
+ c.restore()
+}
 function animate(k,fx){
  const {c,H,mid,g,s,spots,card,hues,gold,white,rect,text,fonts,lin}=k;
  const {deck,top,seats,cards}=spots,p=fx.progress,e=fx.ev;
@@ -143,6 +201,7 @@ function animate(k,fx){
   if(k.world)airborne(k,e.id,at,u,!face,true,sin(v*PI*2.6)*(1-v)**3);
   else card(flip>0?-1:e.id,at.x,at.y,at.w*bounce,at.r,{squeeze:abs(flip),glow:accent,shine:clamp((p-.27)*1.7)});
   const rank=L.rank(e.id);
+  actionLight(k,e,v);
   if(e.win)label='终 局';
   else if(e.extra)label='追 光  ·  再出一张';
   else if(rank===13)label='换 色  ·  '+L.suits[s.g.colour];
@@ -244,6 +303,7 @@ function finish(k){
  c.restore();
  text(g.players.length+' 人局     ·     共出 '+g.plays+' 张     ·     '+(tie?'牌堆已空':'终牌 '+L.name(L.top(g))),mid,o+h*.798,min(16,W/25),white,500,'center',k.sans,W-23);
  const width=min(412,W-32),bh=min(53,h*.1),by=o+h*.90-bh*.5;
+ if(s.online){btn('room','返回联机房间',mid-width*.5,by,width,bh,'gold',18);return}
  btn('lobby','牌局大厅',mid-width/2,by,width*.414,bh,'',16);
  btn('again','再来一局',mid-width*.086+11,by,width*.586-11,bh,'gold',18);
 }
