@@ -106,3 +106,77 @@ body .minorModes{grid-template-columns:repeat(3,minmax(0,1fr))}
  #dialog[data-kind=mode] .close{top:0}
  #dialog[data-kind=mode] .dialogActions{padding-block:6px 9px}
 }
+
+/* 手机端的外层只负责容纳游戏。工具栏收起时不拉伸内页和弹窗。 */
+html.phoneHome:not(.inGame) body{min-height:var(--play-height,100vh)}
+html.phoneHome.inGame,html.phoneHome.inGame body{
+ overflow:hidden;overscroll-behavior:none;background:#081e20
+}
+html.phoneHome.inGame body:before{display:none}
+html.phoneHome #gamePage{
+ position:absolute;top:0;left:0;right:auto;bottom:auto;
+ height:var(--play-height,100%);background:#081e20
+}
+html.phoneGame{
+ --play-height:100vh;height:var(--play-height);overflow:hidden;overscroll-behavior:none
+}
+html.phoneGame body{
+ height:100%;min-height:0;overflow-x:hidden;overflow-y:auto;
+ overscroll-behavior-y:none;overflow-anchor:none
+}
+html.phoneGame.dialogOpen body{overflow:hidden}
+html.phoneGame body:before{bottom:auto;height:var(--play-height,100%)}
+html.phoneGame body[data-view=hall] #hall{min-height:calc(var(--play-height) - 115px)}
+html.phoneGame .saveScroll,html.phoneGame #cloudBox,html.phoneGame #musicSettings{
+ overscroll-behavior-y:none
+}
+html.phoneGame #dialog[open]:not(.basicDialog){
+ top:0;bottom:calc(100% - var(--play-height));margin-block:auto
+}
+html.phoneGame #dialog.basicDialog[open]{top:calc(var(--play-height) * .5)}
+#dialogTitle .release{letter-spacing:0;font:normal 12px/1.4 sans-serif;vertical-align:middle;white-space:nowrap}
+html.phoneGame #dialog[open]{max-height:calc(var(--play-height) * .9)}
+html.phoneGame #dialog[data-kind=mode][open]{
+ --panel-h:calc(var(--play-height) * .9);
+ --panel-h:min(calc(var(--play-height) * .92),calc(var(--play-height) - 20px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));
+ max-height:var(--panel-h)
+}
+@media(max-width:760px){
+ html.phoneGame #hall .feature{height:clamp(102px,calc(var(--play-height) * .15),154px)}
+ html.phoneGame #hall.hasSaves .feature{height:clamp(98px,calc(var(--play-height) * .135),135px)}
+ html.phoneGame #hall.hasSaves .saveScroll{max-height:min(calc(var(--play-height) * .25),190px)}
+}
+
+.picture.relicArt{background-image:url(./assets/relics.svg);background-size:400% 400%;border-color:#c7a45b}
+#content .entry .relicNote{color:#9ae9cf;line-height:1.5}
+#content .entry small:last-child{min-width:0;overflow-wrap:anywhere;text-align:right}
+#content .entry>span{flex-shrink:0}
+#toast{white-space:normal;width:max-content;overflow-wrap:anywhere;text-align:center}
+
+/* 五子棋 · 局外商店与本次旅程 */
+#content .shopTabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:15px 0 12px;background:#061e20;border:1px solid #9abbb23b;border-radius:12px}
+.shopTabs button{min-height:42px;border-radius:8px;padding:6px 3px;color:#c2d8cf;font-weight:600;font-size:15px}
+.shopTabs button[aria-pressed=true]{color:#35230d;background:linear-gradient(#fbe6b7,#dfb976);box-shadow:inset 0 1px 0 #fff6db}
+#content .opt.supply{background:linear-gradient(110deg,#25615d40,#081e2040);align-items:center}
+#content .supply>.supplyMark{--tint:#f3c67e;flex:0 0 43px;display:grid;place-items:center;height:43px;border:1px solid #d5b98080;border-radius:11px;background:radial-gradient(circle at 50% 16%,#43766f,#103431 68%);color:var(--tint);box-shadow:0 0 0 3px #0c3432 inset}
+.supply .supplyMark .ico{width:25px;height:25px;stroke-width:1.6}
+#content .supply>.supplyMark.treasure{--tint:#8df1d2}
+#content .supply>.supplyMark.manual{--tint:#e5c9ff}
+#content .supply>.supplyMark.spring{--tint:#9ae5ff}
+#content .supply>.supplyMark.ward{--tint:#ffb39f}
+#content .supply>.supplyMark.seal{--tint:#ffedab}
+#content .supply>span:nth-child(2){min-width:0;flex:1}
+#content .supply .soft{flex:none;white-space:nowrap;min-height:40px;gap:3px}
+#content .supply.prepared{border-color:#67d7b95e}
+#content .supply.prepared .soft{color:var(--jade);background:#0e2926;border-color:#67d7b966;opacity:1}
+#route .provisions{line-height:1.75;font-size:14px;color:#f7dbab;padding:10px 13px;background:#513e254d;border:1px solid #bd955260;border-radius:9px}
+#forecast .bossClock{background:#66321970;border:1px solid #d5974e73;color:#ffe1a2;padding:5px 8px;border-radius:6px;font-size:13px}
+#forecast .bossClock:before{content:"";width:8px;height:8px;transform:rotate(45deg);border:1px solid #ffdf95;background:#974828;margin:0 3px}
+#forecast .bossClock small{font-size:12px;color:#ffe0b5}
+@media(max-width:400px){
+ #content .supply>.supplyMark{flex-basis:32px;height:32px;border-radius:8px}
+ .supply .supplyMark .ico{width:20px;height:20px}
+ #content .opt.supply{gap:7px}
+ #content .supply .soft{padding-inline:6px;font-size:12px}
+ #content .shopTabs button{font-size:14px}
+}

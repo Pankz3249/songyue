@@ -195,9 +195,9 @@ function meteor(e,t){
  }
  pulse(x,y,u,371,'#ff9b28',17);sparks(x,y,u,510,'#ffb739',49,160);
  halo(x,y,251,cream,1-norm(u,.07,.35));
- for(const k of e.pieces.keys())if(e.shield[k]===2&&e.pieces[k]){
+ for(const k of e.pieces.keys())if(e.shield[k]&&e.pieces[k]){
   const [a,b]=e.center(k);
-  if(abs(X-a)<w/2&&abs(Y-b)<h/2){chip(a,b,e.space*.43,e.pieces[k],2);seal(a,b,49,t*2,jade);star(a+25,b-29,17)}
+  if(abs(X-a)<w/2&&abs(Y-b)<h/2){chip(a,b,e.space*.43,e.pieces[k],e.shield[k]);seal(a,b,49,t*2,jade);star(a+25,b-29,17)}
  }
 }
 function sweep(e,t){
@@ -486,7 +486,7 @@ function fiveEffect(e,t){
    }
    double(A,B,t,purple,-1);link(B,A,t,jade,-68);break;
   case 3:flight(e,t,!!e.old?.b[e.points[1]]);break;
-  case 4:frame(x,y,121,121,coral);ward(x,y,t,coral,'止',81);break;
+  case 4:focus(x,y,t,gold);chain(A,B,t,coral);frame(X,Y,110,110,coral);ward(X,Y,norm(t,.2,1),coral,'止',76);break;
   case 5:flight(e,t,true);break;
   case 6:meteor(e,t);break;
   case 7:ban(x,y,t,coral);break;

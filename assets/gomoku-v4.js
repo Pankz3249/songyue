@@ -8,9 +8,9 @@ const SKILLS=[
  ['策反大师',3,'标记一枚敌棋，下次轮到自己时将它策反。移走或保护可解除','对不起，我是卧底。'],
  ['影分身',4,'选两处空位布下虚影。对方不能占用，轮到自己时两枚才成真并判胜','谁规定只能下一颗？'],
  ['乾坤大挪移',3,'任选黑白棋子移到空位，或与异色棋子交换。保护随棋移动','走位！'],
- ['此路不通',2,'封锁一个空位','此路是我开。'],
- ['你中有我',4,'交换一枚己棋与一枚敌棋','换个位置思考。'],
- ['天降正义',6,'清空 3×3 内的棋子和封锁，只保留免死金牌保护的棋子','大家都别赢了！'],
+ ['此路不通',2,'先在空位落一子，再封锁另一处空位','此路是我开。'],
+ ['你中有我',4,'交换一枚己棋与一枚无保护敌棋。不能借此直接连五或长连','换个位置思考。'],
+ ['天降正义',6,'清空 3×3 内的棋子和封锁，保留所有受保护的棋子','大家都别赢了！'],
  ['禁言术',2,'禁用对手技能 3 个回合','你先别说话。'],
  ['棋盘旋转',1,'将棋盘顺时针旋转 90°','世界转起来！'],
  ['高利贷',0,'获得 4 能量，本手继续行动，之后 3 回合停回能','先消费后还款。'],
@@ -79,18 +79,9 @@ const MODES=[
  ['技能人机','四档难度 · 双方暗牌','cards']
 ];
 const LEVELS=['简单','普通','困难','棋圣'], NUM=['一','二','三','四','五'];
-const RELICS={
- jade:['聚灵玉','每局初始能量 +2。',13],
- scroll:['无字天书','每 3 次行动抽一张牌。',14],
- bell:['回响铃','每局首次打出的技能牌会回到手中。',5],
- shield:['玄武印','每普通落子 3 次，第 3 枚自带保护。',10],
- flame:['破军令','每局第一次施法少消耗 2 点能量。',6],
- wind:['流云佩','每局多抽 1 张起手牌，多 1 次换牌机会。',3],
- silence:['锁魂链','每局首次施法，额外封住对手下一回合的技能。',7],
- gold:['招财锭','每次普通落子后额外获得 1 点能量。',9],
- scroll2:['袖里乾坤','每局第 2 次普通落子后，额外抽两张牌。',8],
- phoenix:['涅槃羽','立即恢复 1 条命，最多 3 条。',15]
-};
+// Worker 只负责选点，不领取、结算或展示宝物。
+const loot=typeof document==='undefined'?null:window.createTowerRelics('gomoku',draw,SKILLS);
+const RELICS=loot?.items||{};
 const supportsPool=m=>[3,4,6].includes(m);
 const tower=g=>g.mode===7,duel=g=>g.mode===5||g.mode===8;
 const isRun=g=>tower(g), vsAI=g=>[2,4,7,8].includes(g.mode), plain=g=>[1,2].includes(g.mode), randomMode=g=>duel(g);
@@ -98,6 +89,19 @@ const privateGame=g=>!g.net&&!vsAI(g)&&(duel(g)||g.limited);
 const has=(g,id)=>isRun(g)&&g.run.items.includes(id);
 const desc=(g,i)=>duel(g)&&i===1?'标记敌棋，下次行动前策反。移走、保护或花 3 能量并移除 2 枚己棋可解':isRun(g)&&i===1?TOWER_DESC[1]:tower(g)&&TOWER_DESC[i]||(isRun(g)||duel(g))&&RUN_DESC[i]||SKILLS[i][2];
 const priceOf=(g,i)=>i===8&&!isRun(g)?1:((tower(g)||duel(g))?BALANCE[i]:undefined)??SKILLS[i][1];
+// 已购买的道具存在局外档中。只有确认新开爬塔时才转入该次旅程。
+const SUPPLIES={
+ purse:['锦绣钱袋',40,'chest','出发时多带 80 铜钱，共 92 铜钱。'],
+ treasure:['奇珍匣',70,'gem','出发时随机获得两件不同的宝物。'],
+ manual:['万象卷',80,'cards','起手招式从 4 招增至 6 招，可整批重抽 3 次。'],
+ spring:['龙泉露',90,'bolt','每战初始能量 +3，可与聚灵玉叠加，上限 8。'],
+ ward:['护心灯',110,'heart','每层首次战败不扣命，优先于涅槃羽触发。'],
+ seal:['乾元符',140,'sword','每次施法少花 1 能量，可与破军令叠加，最低 0。']
+};
+const supplyIds=list=>Array.isArray(list)?Object.keys(SUPPLIES).filter(k=>list.includes(k)):[];
+const supplyNames=list=>supplyIds(list).map(k=>SUPPLIES[k][0]).join('、');
+const packed=(r,k)=>!!r?.supplies?.includes(k);
+const wardReady=r=>packed(r,'ward')&&r.wardSpent!==tier(r);
 const freshRun=()=>({step:0,hp:3,items:[],wins:0,casts:0,attempt:1});
 const makePlayer=()=>({e:3,hand:[],bag:[],cd:SKILLS.map(()=>0),used:[],ban:0,debt:0,moves:0,stones:0,casts:0});
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -113,7 +117,10 @@ function shuffle(g,a){
 }
 function drawEvery(g,p){return isRun(g)?(p===1&&has(g,'scroll')?3:4):5}
 function nextDraw(g,p){let d=drawEvery(g,p);return d-g.ps[p].moves%d}
-function cost(g,i,p=g.turn){return Math.max(0,priceOf(g,i)-(p===1&&has(g,'flame')&&!g.ps[p].casts?2:0))}
+function baseCost(g,i,p=1){
+ return Math.max(0,priceOf(g,i)-Number(tower(g)&&p===1&&packed(g.run,'seal')));
+}
+function cost(g,i,p=g.turn){return Math.max(0,baseCost(g,i,p)-(p===1&&has(g,'flame')&&!g.ps[p].casts?2:0))}
 function skillList(g,p){
  return plain(g)?[]:(randomMode(g)||tower(g)||g.limited)?g.ps[p].hand:IDS.filter(i=>g.mode!==6||i!==9&&i!==14);
 }
@@ -163,9 +170,10 @@ const EVENTS={
  chest:['奇遇宝箱','免费选一招，或折成 12 铜钱','chest'],
  shop:['云游商店','随机三招，可花钱刷新一次','shop'],
  rest:['山间茶馆','回复一条命，或挑一件宝物','tea'],
- relic:['藏宝阁','从两件随机宝物中任选一件','gem']
+ relic:['藏宝阁','三件宝物选一件，也可折成铜钱','gem']
 };
-const relicPool=['jade','flame','shield','silence','gold','bell'];
+const relicPool=loot?.pool||[];
+const refreshFee=r=>r.items.includes('abacus')&&!r.refreshed?0:8;
 const bossNames=['松风棋客','照月仙师','天元棋圣'];
 const tier=r=>r.tier||1;
 const chapter=r=>'第 '+tier(r)+' 层 · 第 '+(r.floor+1)+' 关';
@@ -225,21 +233,44 @@ function enemyKit(g,key,avoid=[]){
  }));
 }
 function rollStarter(g,old=[]){
- return groupDeal(g,STARTERS,[[0,4,5,17],[7,10,18],[13,14,15],null],old);
+ const groups=[[0,4,5,17],[7,10,18],[13,14,15],null];
+ if(packed(g.run,'manual'))groups.push(null,null);
+ return groupDeal(g,STARTERS,groups,old);
+}
+const bossCount=r=>[0,4,6,8][tier(r)];
+const bossFight=g=>tower(g)&&g.run.foe==='boss'&&g.run.phase==='fight';
+const completedRounds=g=>g.log.filter(endsRound).length;
+const shiftIn=g=>10-completedRounds(g)%10;
+function shiftBossBlocks(g){
+ // 只撤掉本场首领布下且仍在盘上的封锁。技能生成的封锁属于施法者。
+ const old=new Set(g.bossBlocks||[]);
+ for(const k of old)if(g.b[k]===3&&k!==g.sand)g.b[k]=0;
+ const open=POINTS.filter(k=>g.b[k]===0&&k!==112);
+ const fresh=shuffle(g,open.filter(k=>!old.has(k)));
+ // 极满的棋盘优先保留应手。新位置不足时才复用刚撤下的旧位置。
+ const count=Math.min(bossCount(g.run),Math.max(0,open.length-Number(g.b[112]!==0)));
+ g.bossBlocks=fresh.concat(open.filter(k=>old.has(k))).slice(0,count);
+ for(const k of g.bossBlocks)g.b[k]=3;
+}
+function startingEnergy(g,attempt=g.run.attempt){
+ return Math.min(8,3+Number(packed(g.run,'spring'))*3+Number(has(g,'jade'))*2+Math.min(2,attempt-1));
 }
 function initTower(g){
  const r=g.run;
  if(!r.phase){
   r.hp=r.max=data.meta.max;
-  Object.assign(r,{tier:1,phase:'map',xp:0,coins:12,kit:[],mulligan:1,foe:null});
+  Object.assign(r,{tier:1,phase:'map',xp:0,coins:packed(r,'purse')?92:12,kit:[],mulligan:packed(r,'manual')?3:1,foe:null});
+  if(packed(r,'treasure'))r.items=shuffle(g,relicPool.slice()).slice(0,2);
   buildLayer(g);
   r.kit=rollStarter(g);
  }
  if(r.phase!=='fight')return;
  const f=FOES[r.foe];
  g.level=f.level;g.ps[1].hand=r.kit.slice();g.ps[2].hand=r.enemy.slice();
- g.ps[1].e=Math.min(8,3+Number(has(g,'jade'))*2+Math.min(2,r.attempt-1));
+ g.ps[1].e=startingEnergy(g);
  g.ps[2].e=r.foe==='boss'?4:3;
+ loot.start(g);
+ if(r.foe==='boss'){shiftBossBlocks(g);return}
  const count=r.foe==='mid'?2:['fire','moon'].includes(r.foe)?5:0;
  for(const k of shuffle(g,POINTS.filter(k=>k!==112)).slice(0,count))g.b[k]=3;
 }
@@ -289,7 +320,10 @@ function finishFight(g,w){
  const success=w===1;
  if(success){
   r.wins++;if(g.heal&&r.hp<r.max){r.hp++;g.healed=1}
- }else if(w===2)r.hp=Math.max(0,r.hp-1);
+ }else if(w===2){
+  if(wardReady(r)){r.wardSpent=tier(r);g.wardSaved=true}
+  else loot.lose(g);
+ }
  const final=success&&r.foe==='boss'&&tier(r)===3;
  const player=g.ps[1],effort=Math.min(6,Math.floor(player.moves/2)),craft=Math.min(3,player.casts);
  const technique=Math.min(8,Math.max(0,...POINTS.filter(k=>g.b[k]===1).flatMap(k=>LINES.map(([x,y])=>{let n=1;while(n<5&&g.b[near(k,x,y,n)]===1)n++;return (n-1)*2}))));
@@ -297,7 +331,7 @@ function finishFight(g,w){
  const merit=g.log[0]?.text==='认输'?0:effort+craft+technique;
  const payout=base+merit;
  g.merit=merit;
- g.gained={xp:payout,coins:success?f.coins+(g.bonus||0)+(r.foe==='boss'&&!final?35:0):0};
+ g.gained={xp:payout,coins:success?f.coins+(has(g,'purse')?6:0)+(g.bonus||0)+(r.foe==='boss'&&!final?35:0):0};
  r.coins+=g.gained.coins;
  if(final){
   g.cashout={coins:r.coins,xp:Math.floor(r.coins/5)};
@@ -335,7 +369,10 @@ function enterNode(j){
  r.phase=r.foe?'fight':node.key;
  if(r.foe){begin(newGame(7,0,clone(r)));return}
  if(['shop','chest'].includes(r.phase)){r.offer=makeOffer(G);r.refresh=1}
- else r.relics=shuffle(G,relicPool.filter(id=>!r.items.includes(id))).slice(0,2);
+ else{
+  r.refreshed=false;
+  r.relics=shuffle(G,relicPool.filter(id=>!r.items.includes(id))).slice(0,r.phase==='relic'?3:2);
+ }
  tone(528);tone(790,.22,.13);save();render();
 }
 function advance(){
@@ -351,15 +388,15 @@ function towerAction(action,v){
  const r=G.run,phase=r.phase;
  if(!tower(G)||view!=='route')return;
  if(action==='roll'&&phase==='map'&&r.mulligan){
-  r.mulligan=0;r.kit=rollStarter(G,r.kit);save();render();tone(640);return;
+  r.mulligan--;r.kit=rollStarter(G,r.kit);save();render();tone(640);return;
  }
  if(action==='node'&&phase==='map'){enterNode(+v);return}
  if(!EVENTS[phase])return;
  let msg='';
- if(action==='relicRoll'&&['rest','relic'].includes(phase)&&r.coins>=8){
+ if(action==='relicRoll'&&['rest','relic'].includes(phase)&&r.coins>=refreshFee(r)){
   const other=shuffle(G,relicPool.filter(k=>!r.items.includes(k)&&!r.relics.includes(k)));
   if(!other.length){toast('暂无其他宝物，未扣铜钱');return}
-  r.relics=other.concat(r.relics).slice(0,2);r.coins-=8;
+  r.relics=other.concat(r.relics).slice(0,phase==='relic'?3:2);r.coins-=refreshFee(r);r.refreshed=true;
   save();render();tone(640);return;
  }
  if(action==='refresh'&&phase==='shop'&&r.refresh&&r.coins>=8){
@@ -371,7 +408,7 @@ function towerAction(action,v){
   const cost=phase==='shop'?shopCost(+v):0;
   if(r.coins<cost||r.kit.includes(+v))return;
   r.coins-=cost;r.kit.push(+v);msg='习得「'+SKILLS[+v][0]+'」';
- }else if(action==='take'&&['rest','relic'].includes(phase)&&r.relics.includes(v)){
+ }else if(action==='take'&&['rest','relic'].includes(phase)&&relicPool.includes(v)&&r.relics.includes(v)&&!r.items.includes(v)){
   r.items.push(v);msg='获得「'+RELICS[v][0]+'」';
  }else if(action==='heal'&&phase==='rest'&&r.hp<r.max){
   r.hp++;msg='喝完这杯茶，恢复 1 条命';
@@ -443,12 +480,14 @@ function steps(g,i){
  if(i===-1)return ['空位'];
  if([8,9,27,29].includes(i))return [];
  if(i===11)return ['空位'];
+ if(i===4||i===17)return ['落子位置','封锁位置'];
  if(tower(g)&&i===12)return ['空位或封锁'];
- if(i>=13)return ({16:['敌棋','空位'],17:['第一个空位','封锁位置'],23:['敌棋','空位'],24:['第一个空位','第二个空位']})[i]||['空位'];
+ if(i>=13)return ({16:['敌棋','空位'],23:['敌棋','空位'],24:['第一个空位','第二个空位']})[i]||['空位'];
  if(i===7||i===10)return (isRun(g)||duel(g))?['空位']:(i===7?[]:['未保护的己棋']);
- return [['敌棋'],['敌棋'],['第一个空位','第二个空位'],['任意棋子','空位或异色棋子'],['空位'],['己棋','敌棋'],['清理中心'],[],[],[],[],[],['封锁格']][i];
+ return [['敌棋'],['敌棋'],['第一个空位','第二个空位'],['任意棋子','空位或异色棋子'],null,['己棋','敌棋'],['清理中心'],[],[],[],[],[],['封锁格']][i];
 }
 // 追加手由战报识别，悔棋、重连和重载共用同一判定。
+const endsRound=m=>m.p===2&&!m.continued&&m.skill!==26;
 function quietTurn(g){
  const last=g.log[0]?.continued?g.log.find(m=>!m.continued):g.log[0];
  return last?.skill===26&&last.p===g.turn
@@ -457,7 +496,7 @@ function breaksQuiet(g,i,k,prior){
  i=effectOf(g,i);
  if(!quietTurn(g))return false;
  const b=g.b,p=g.turn,x=prior[0];
- if([0,4,6,23].includes(i)||i===17&&prior.length)return false;
+ if([0,6,23].includes(i)||(i===4||i===17)&&prior.length)return false;
  if(i===1&&!isRun(g))return false;
  if(i===3){
   if(!prior.length)return false;
@@ -472,11 +511,22 @@ function breaksQuiet(g,i,k,prior){
  if(i===20&&!b[224-k]&&makesFive(b,224-k,p,k))return true;
  return makesFive(b,k,p,[2,24].includes(i)?x:-1);
 }
+// 只检查换入后的落点。先移走来源子，避免把拆掉的连线也算进去。
+function swapWins(g,source,target){
+ const grid=g.b.slice();
+ grid[source]=3-g.turn;grid[target]=g.turn;
+ return makesFive(grid,target,g.turn);
+}
+const canClear=(g,k)=>g.b[k]!==0&&!g.shield[k];
 function validTarget(g,i,k,prior=[]){
  i=effectOf(g,i);
  if(!Number.isInteger(k)||k<0||k>=225||prior.includes(k))return false;
  const v=g.b[k],p=g.turn;
  if(i===-2)return prior.length<2&&v===p;
+ if(i===5){
+  if(!prior.length)return v===p&&POINTS.some(j=>g.b[j]===3-p&&!g.shield[j]&&!swapWins(g,k,j));
+  return prior.length===1&&g.b[prior[0]]===p&&v===3-p&&!g.shield[k]&&!swapWins(g,prior[0],k);
+ }
  if(i===3){
   if(!prior.length)return (v===1||v===2)&&POINTS.some(j=>validTarget(g,3,j,[k]));
   return prior.length===1&&(v===0||v===3-g.b[prior[0]])&&!breaksQuiet(g,i,k,prior);
@@ -495,8 +545,9 @@ function validTarget(g,i,k,prior=[]){
  case '敌棋':return v===3-p&&!g.shield[k];
  case '封锁格':return v===3&&g.sand!==k;
  case '空位或封锁':return v===0||v===3&&g.sand!==k;
- case '封锁位置':return v===0;
- case '清理中心':return area(k).some(j=>g.b[j]!==0&&g.shield[j]!==2);
+ case '落子位置':return v===0&&g.b.some((cell,j)=>cell===0&&j!==k);
+ case '封锁位置':return v===0&&g.b[prior[0]]===0;
+ case '清理中心':return area(k).some(j=>canClear(g,j));
  case '空位':case '第一个空位':case '第二个空位':return v===0;
  default:return false;
  }
@@ -512,7 +563,8 @@ function stoneOrder(g){
   if(x===undefined)continue;
   if(i===23){order=order.map(k=>k===x?y:k);continue}
   if(i===3||i===5){order=order.map(k=>k===x?y:k===y?x:k);continue}
-  if([0,1,4,6,9,21,27,29].includes(i))continue;
+  // 5.5 及更早的此路不通只有一个封锁点，不是实子。
+  if([0,1,6,9,21,27,29].includes(i)||i===4&&!t.includes('封锁位置'))continue;
   if(!isRun(g)&&!duel(g)&&[7,10,12].includes(i))continue;
   if(i!==16)order.push(x);
   if([2,16,20,24].includes(i)||i===11&&t.includes('追加'))if(y!==undefined)order.push(y);
@@ -544,7 +596,9 @@ function targetIssue(g,i){
  if(quietTurn(g)&&steps(g,i).length===2){
   return POINTS.some(k=>validTarget(g,i,k)&&POINTS.some(j=>validTarget(g,i,j,[k])))?'':'没有符合追加行动规则的落点';
  }
+ if((i===4||i===17)&&g.b.filter(v=>!v).length<2)return '需要两处不同的空位，先落子再封锁';
  if(i===2&&g.b.filter(v=>!v).length+Number(Number.isInteger(g.sand))<3)return '需要两处空位并给对方留出应手';
+ if(i===5&&g.b.includes(p)&&POINTS.some(k=>g.b[k]===3-p&&!g.shield[k])&&!POINTS.some(k=>validTarget(g,i,k)))return '没有合法交换，不能直接连五或长连';
  if(i===29&&stoneOrder(g).length<3)return '盘上至少要有 3 枚棋子才能倒流';
  const used=[];
  for(let kind of steps(g,i)){
@@ -621,6 +675,7 @@ function move(g,card,targets=[]){
   if((v===1||v===2)&&!order.includes(k))order.push(k);
   if(g.mark?.k===k)g.mark=null;
   if(g.sand===k)g.sand=null;
+  if(g.bossBlocks&&b[k]===3)g.bossBlocks=g.bossBlocks.filter(j=>j!==k);
   b[k]=v;g.shield[k]=protect;g.effects.push(k);if(v!==0)g.last.push(k);
  };
  const gain=n=>a.e=Math.min(8,a.e+n);
@@ -630,8 +685,6 @@ function move(g,card,targets=[]){
  let oldSand=g.sand;
  if(i<0){
   a.stones++;put(x,p,p===1&&has(g,'shield')&&a.stones%3===0);
-  if(p===1&&has(g,'gold'))gain(1);
-  if(p===1&&has(g,'scroll2')&&a.stones===2)g.newCards.push(...draw(g,p,2));
  }else{
   const first=p===1&&a.casts===0;
   // 只支付来源牌的费用并消耗来源牌，不动手里同名的原招。
@@ -657,12 +710,12 @@ function move(g,card,targets=[]){
     if(b[y])address=pos(x)+' ↔ '+pos(y);
     put(x,b[y],g.shield[y]);put(y,v,h);break
    }
-   case 4:put(x,3);break;
    case 5:{let h=g.shield[x];put(x,q);put(y,p,h);break}
    case 7:g.ps[q].ban=3;if(isRun(g)||duel(g))put(x);break;
    case 8:{
     const toOld=k=>point(row(k),14-col(k)),rotate=k=>point(14-row(k),col(k));
     g.b=POINTS.map(k=>b[toOld(k)]);g.shield=POINTS.map(k=>g.shield[toOld(k)]);
+    if(g.bossBlocks)g.bossBlocks=g.bossBlocks.map(rotate);
     order=order.map(rotate);if(g.mark)g.mark.k=rotate(g.mark.k);
     if(Number.isInteger(oldSand))oldSand=rotate(oldSand);
     if(isRun(g)||duel(g))g.newCards.push(...draw(g,p,2));break;
@@ -699,7 +752,8 @@ function move(g,card,targets=[]){
     break;
    }
    case 16:put(x,0);put(y);break;
-   case 17:put(x);put(y,3);break;
+   case 4:case 17:
+    put(x);put(y,3);address=pos(x)+' 落子 · 封锁位置 '+pos(y);break;
    case 18:put(x);for(const j of area(x))if(b[j]===p&&!g.shield[j])g.shield[j]=true;break;
    case 19:{
     put(x);
@@ -727,7 +781,7 @@ function move(g,card,targets=[]){
     address='撤回 '+count+' 子 · '+gone.map(pos).join('、');
     break;
    }
-   case 6:for(const j of area(x))if(b[j]!==0&&g.shield[j]!==2)put(j,0);break;
+   case 6:for(const j of area(x))if(canClear(g,j))put(j,0);break;
   }
  }
  if(Number.isInteger(oldSand)){
@@ -740,6 +794,7 @@ function move(g,card,targets=[]){
  const record={p,text,address,skill:i};
  if(card===14)record.via=14;
  g.log.unshift(record);
+ if(tower(g))loot.trigger(g,p,i,x);
  function checkResult(){
   const own=check(g.b,p),other=own?null:check(g.b,q);
   if(own||other){g.win=own||other;settle(g,own?p:q);return true}
@@ -768,6 +823,12 @@ function move(g,card,targets=[]){
    if(checkResult())return true;
   }else g.log[0].address+=' · 标记失效';
  }
+ // 先判胜及虚影、策反，再按完整回合更换首领封锁。悔棋可连同随机种子一起回退。
+ if(bossFight(g)&&endsRound(record)&&completedRounds(g)%10===0){
+  shiftBossBlocks(g);
+  // 完整坐标只放在战报里，避免手机状态栏被八个坐标挤高。
+  record.shifted='首领封锁更换为 '+(g.bossBlocks.map(pos).join('、')||'无');
+ }
  if(!g.b.includes(0)&&!Number.isInteger(g.sand)){
   settle(g,0);
  }
@@ -782,7 +843,13 @@ function move(g,card,targets=[]){
   }
   g.turn=i===26?p:q;
   const next=g.ps[g.turn];
-  if(next.debt>0)next.debt--;else if(!plain(g)&&g.mode!==6)next.e=Math.min(8,next.e+1);
+  // 黑先白后，白方交回黑方才完成一轮。借能、破招和静如止水的中途都不结算。
+  if(endsRound(record)&&!plain(g)&&g.mode!==6){
+   for(const side of [a,next]){
+    if(side.debt>0)side.debt--;
+    else side.e=Math.min(8,side.e+1);
+   }
+  }
   next.cd=next.cd.map(c=>Math.max(c-1,0));
   if(!g.b.includes(0)&&Number.isInteger(g.sand)){
    g.b[g.sand]=0;g.sand=null;g.log[0].address+=' · 无处可下，解除临时封锁';
@@ -848,8 +915,26 @@ function replySearch(b,moves){
 // Find tactical wins before spending cards. Consider both ends of threatened
 // lines, protected stones, pending marks and costs. Never look at hidden cards
 // or sample the real random result in advance.
+// 虚影现在占位，在应手结束后成真。候选点评估用成真后的棋形，选点仍按原盘判定。
+function shadowPairs(b){
+ const pairs=[];
+ for(const start of POINTS)for(const [dx,dy] of LINES){
+  if(near(start,dx,dy,4)<0)continue;
+  const gaps=[];
+  for(let n=0;n<5;n++){
+   const k=near(start,dx,dy,n);
+   if(!b[k])gaps.push(k);
+   else if(b[k]!==2){gaps.length=0;break}
+  }
+  if(gaps.length===2)pairs.push(gaps);
+ }
+ return pairs;
+}
 function planAI(g){
- const b=g.b,d=g.level,a=g.ps[2],list=rankedMoves(b,d).filter(m=>validTarget(g,-1,m.k)),top=list[0];
+ const b=g.b,d=g.level,a=g.ps[2],shadows=b.includes(4);
+ const projected=shadows?b.map(v=>v===4?1:v):b;
+ const bornWin=shadows?check(projected,1):null;
+ const list=rankedMoves(projected,d).filter(m=>validTarget(g,-1,m.k)),top=list[0];
  if(!top){const k=POINTS.find(j=>validTarget(g,-1,j));return k==null?null:[-1,[k]]}
  if(quietTurn(g))return [-1,[top.k]];
  const play=(i,...ts)=>[i,ts],normal=k=>play(-1,k);
@@ -865,15 +950,15 @@ function planAI(g){
   }
  }
  const threats=list.filter(m=>m.guard>=1e7),block=threats[0]||list.reduce((u,v)=>u.guard>=v.guard?u:v);
- const danger=threats.length>0;
- const cautious=block.guard>=3800;
+ const danger=!!bornWin||threats.length>0;
+ const cautious=danger||block.guard>=3800;
  const can=i=>canPlay(g,i);
  const moves=[...new Set([block.k,top.k,...list.slice(0,8).map(m=>m.k)])];
- const enemies=POINTS.filter(k=>b[k]===1&&!g.shield[k]).map(k=>({k,attack:evaluateAt(b,k,2),guard:evaluateAt(b,k,1)})).sort((u,v)=>v.guard+v.attack-u.guard-u.attack);
+ const enemies=POINTS.filter(k=>b[k]===1&&!g.shield[k]).map(k=>({k,attack:evaluateAt(b,k,2),guard:evaluateAt(projected,k,1)})).sort((u,v)=>v.guard+v.attack-u.guard-u.attack);
  const mine=POINTS.filter(k=>b[k]===2).sort((k,j)=>evaluateAt(b,k,2)-evaluateAt(b,j,2));
  let baseline=danger?block.k:top.k;
- if(!danger&&d===3)baseline=replySearch(b,list);
- if(!danger&&!cautious&&d===0&&top.attack<3900&&dice(g)<.22)baseline=pick(g,list.slice(0,Math.min(4,list.length))).k;
+ if(!danger&&d===3)baseline=replySearch(projected,list);
+ if(!danger&&!cautious&&!shadows&&d===0&&top.attack<3900&&dice(g)<.22)baseline=pick(g,list.slice(0,Math.min(4,list.length))).k;
  if(plain(g)||a.ban||tower(g)&&waitToCast(g)||!skillList(g,2).length)return normal(baseline);
  const options=[];
  function add(i,...ts){
@@ -887,31 +972,40 @@ function planAI(g){
   const i=effectOf(g,card);
   switch(i){
    case 0:case 1:
-    for(const m of enemies.slice(0,5))add(card,m.k);break;
+    for(const m of enemies.filter((m,j)=>j<5||bornWin?.includes(m.k)))add(card,m.k);break;
    case 2:
+    for(const [x,y] of shadowPairs(b))add(card,x,y);
     for(const k of moves.slice(0,6)){
      const next=b.slice();next[k]=2;
      const choices=[...moves.slice(0,4)];
      let best=-1,val=-1;
      for(const j of POINTS)if(next[j]===0){
       const v=evaluateAt(next,j,2);
-      if(v<1e7&&v>val){val=v;best=j}
+      if(v>val){val=v;best=j}
      }
      for(const j of new Set([...choices,best]))if(j>=0)add(card,k,j);
     }break;
    case 3:
     for(const k of mine.slice(0,2))for(const j of moves.slice(0,2))add(card,k,j);
-    for(const k of POINTS.filter(k=>b[k]===1).sort((x,y)=>evaluateAt(b,y,1)-evaluateAt(b,x,1)).slice(0,4)){
+    for(const k of POINTS.filter(k=>b[k]===1).sort((x,y)=>evaluateAt(projected,y,1)-evaluateAt(projected,x,1)).filter((k,j)=>j<4||bornWin?.includes(k))){
      for(const j of mine.slice(0,2))add(card,k,j);
      if(danger||cautious)add(card,k,list[list.length-1].k)
     }break;
-   case 4:if(danger)add(card,block.k);break;
+   case 4:case 17:{
+    // 两个端点可以在同一手堵住，也可一边进攻、一边阻断对手。
+    const stops=list.slice().sort((u,v)=>v.guard-u.guard).slice(0,4);
+    for(const k of moves.slice(0,6))for(const stop of stops)if(k!==stop.k)add(card,k,stop.k);
+    break;
+   }
    case 5:
-    for(const k of mine.slice(0,2))for(const e of enemies.slice(0,4))add(card,k,e.k);break;
+    for(const k of mine.slice(0,2))for(const e of enemies.filter((m,j)=>j<4||bornWin?.includes(m.k)))add(card,k,e.k);break;
    case 6:{
-    const centers=[...new Set(POINTS.filter(k=>b[k]===1&&g.shield[k]!==2).flatMap(k=>area(k)))];
-    const score=k=>area(k).reduce((n,j)=>n+(g.shield[j]===2?0:b[j]===1?1:b[j]===2?-1:0),0);
-    for(const k of centers.sort((x,y)=>score(y)-score(x)).slice(0,5))if(score(k)>0)add(card,k);
+    const centers=[...new Set(POINTS.filter(k=>projected[k]===1&&canClear(g,k)).flatMap(area))];
+    const score=k=>area(k).reduce((n,j)=>n+(g.shield[j]?0:projected[j]===1?1:projected[j]===2?-1:0),0);
+    // 即使只能打掉一枚虚影，或者要牺牲己棋，也要保留能解除绝杀的清理中心。
+    for(const [j,k] of centers.sort((x,y)=>score(y)-score(x)).entries()){
+     if(j<5&&score(k)>0||shadows&&area(k).some(v=>b[v]===4||bornWin?.includes(v)))add(card,k);
+    }
     break;
    }
    case 7:case 10:case 11:case 18:
@@ -937,9 +1031,9 @@ function planAI(g){
   if(i===0)grid[x]=3;
   if(i===1&&isRun(g))grid[x]=2;
   if(i===3||i===5){grid[x]=b[y];grid[y]=b[x]}
-  if(i===4)grid[x]=3;
-  if(i===6)for(const j of area(x))if(g.shield[j]!==2)grid[j]=0;
-  if(i!==9&&i!==26)for(const k of POINTS)if(grid[k]===4)grid[k]=1;
+  if(i===4||i===17){grid[x]=2;grid[y]=3}
+  if(i===6)for(const j of area(x))if(canClear(g,j))grid[j]=0;
+  if(shadows&&i!==9)for(const k of POINTS)if(grid[k]===4)grid[k]=1;
   if(i!==9&&i!==26&&g.mark?.by===1&&grid[g.mark.k]===2&&!(i===18&&area(x).includes(g.mark.k)))grid[g.mark.k]=1;
   if(check(grid,2))return [card,ts];
   const loses=check(grid,1);
@@ -961,7 +1055,7 @@ function planAI(g){
   if(i===29&&!loss&&danger)score+=14;
   if(i===2){
    const future=grid.map(v=>v===5?2:v);
-   if(check(future,2)&&!loss)score+=480;
+   if(check(future,2)&&!loss)score+=650;
    else score+=ts.reduce((s,k)=>s+Math.log1p(evaluateAt(future,k,2)),0);
   }
   if(i===26)score+=danger?32:20;
@@ -971,12 +1065,20 @@ function planAI(g){
    score-=cost(g,card)*.8;
    score+=({0:5,1:9,2:6,7:g.ps[1].ban?0:12,8:1,9:4,10:7,11:10,12:6,18:10}[i]||0);
    if(i===1&&!isRun(g)&&evaluateAt(b,x,2)>=1e7)score+=100;
-   if(i===6)score+=area(x).reduce((v,k)=>v+(b[k]===1&&!grid[k]?9:b[k]===2&&!grid[k]?-8:0),0);
-   if(i===0||i===1)score+=Math.log1p(evaluateAt(b,x,1))*1.7;
+   if(i===6)score+=area(x).reduce((v,k)=>v+(projected[k]===1&&!grid[k]?9:b[k]===2&&!grid[k]?-8:0),0);
+   if(i===0||i===1)score+=Math.log1p(evaluateAt(projected,x,1))*1.7;
    if(i===2&&top.attack<1000&&!cautious)score-=10;
    if(tower(g)&&g.run.foe==='mid'&&!cautious)score-=3;
   }
   if(score>best){best=score;decision=[card,ts]}
+ }
+ // 虚影即将连五且所有常规应手都输，先尝试借能解围，再考虑概率绝招。
+ if(bornWin&&best===-Infinity){
+  const hand=skillList(g,2);
+  const finisher=hand.find(card=>effectOf(g,card)===27&&can(card));
+  const loan=hand.find(card=>effectOf(g,card)===9&&can(card));
+  if(loan!=null&&a.e<8&&hand.some(card=>[0,3,5,6,27,29].includes(effectOf(g,card))&&cost(g,card,2)>a.e&&cost(g,card,2)<=a.e+4))return play(loan);
+  if(finisher!=null)return play(finisher);
  }
  return decision;
 }
@@ -1063,7 +1165,7 @@ const ICONS={globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2c-7 6-
 };
 const icon=(id,cl='')=>'<svg class="ico '+cl+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+ICONS[id]+'"/></svg>';
 const pic=i=>'<span aria-hidden="true" class="picture sigilArt" style="background-position:'+((i%8)*100/7)+'% '+(Math.floor(i/8)*100/7)+'%"></span>';
-const relicPic=k=>pic(({jade:53,flame:54,shield:55,silence:56,gold:57,bell:58,phoenix:59})[k]??61);
+const relicPic=k=>loot.picture(k,pic);
 const skillPic=i=>pic(i<=24?i:({26:25,27:26,29:27})[i]);
 const stone=p=>'<i class="stone '+(p===2?'white':'')+'"></i>';
 const avatar=(i,p)=>'<span class="avatar" style="background-position:'+(i%3)*50+'% '+(i>2?100:0)+'%">'+stone(p)+'</span>';
@@ -1150,8 +1252,10 @@ function drawStone(k,p){
  const [x,y]=center(k),r=33;
  if(p===3){
   ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);
-  ctx.fillStyle='#3c5961';ctx.strokeStyle='#203937';ctx.lineWidth=3;ctx.fillRect(-21,-21,42,42);ctx.strokeRect(-21,-21,42,42);
-  path(ctx,-10,0,10,0,'#c2e3de',4);path(ctx,0,-10,0,10,'#c2e3de',4);ctx.restore();return;
+  const royal=G.bossBlocks?.includes(k),ink=royal?'#ffe59b':'#c2e3de';
+  ctx.fillStyle=royal?'#893e22':'#3c5961';ctx.strokeStyle=royal?'#492315':'#203937';ctx.lineWidth=3;ctx.fillRect(-21,-21,42,42);ctx.strokeRect(-21,-21,42,42);
+  if(royal){ctx.strokeStyle=ink;ctx.lineWidth=2.5;ctx.strokeRect(-16,-16,32,32)}
+  path(ctx,-10,0,10,0,ink,4);path(ctx,0,-10,0,10,ink,4);ctx.restore();return;
  }
  stoneBase(x,y,r,p);
  if(G.shield[k]){
@@ -1194,7 +1298,7 @@ function paint(){
   }
   if(targets.length){
    const k=targets[0];
-   if([2,17,24].includes(aiming)){ctx.globalAlpha=.76;drawStone(k,G.turn);ctx.globalAlpha=1}
+   if([2,4,17,24].includes(aiming)){ctx.globalAlpha=.76;drawStone(k,G.turn);ctx.globalAlpha=1}
    circle(ctx,...center(k),G.shield[k]?16:36,'#c43f1e',5);
   }
  }
@@ -1203,7 +1307,7 @@ function paint(){
   if([12,18].includes(aiming)&&tower(G))for(const j of area(hover))circle(ctx,...center(j),29,'#085a5caa',3);
   let [x,y]=center(hover);
   if(aiming===6){for(let k of area(hover)){const [X,Y]=center(k);ctx.fillStyle='#c436283f';ctx.fillRect(X-space/2,Y-space/2,space,space)}}
-  else if(!G.b[hover]){ctx.globalAlpha=.44;drawStone(hover,aiming===3&&targets.length?G.b[targets[0]]:aiming===4||aiming===17&&targets.length?3:G.turn);ctx.globalAlpha=1}
+  else if(!G.b[hover]){ctx.globalAlpha=.44;drawStone(hover,aiming===3&&targets.length?G.b[targets[0]]:(aiming===4||aiming===17)&&targets.length?3:G.turn);ctx.globalAlpha=1}
   circle(ctx,x,y,G.shield[hover]?14:34,'#9e3d1d',3);
  }
  drawTouchRing();
@@ -1229,7 +1333,7 @@ function escapeEntry(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt
 const handsPlayed=g=>g.log.reduce((n,m)=>n+Number(!m.continued),0);
 function entries(){
  let hand=handsPlayed(G);
- return G.log.map(({p,text,address,continued})=>'<div class="entry"><small>'+(continued?'+':hand--)+'</small>'+stone(p)+'<span>'+escapeEntry(text)+'</span><small>'+escapeEntry(address)+'</small></div>').join('')||'<div class="emptylog">'+icon('grid')+'黑方先行，横竖斜连成五子获胜</div>';
+ return G.log.map(({p,text,relics,address,continued,shifted})=>'<div class="entry"><small>'+(continued?'+':hand--)+'</small>'+stone(p)+'<span>'+escapeEntry(text)+'</span><small>'+escapeEntry(address)+(shifted?'<br>'+escapeEntry(shifted):'')+(relics?'<br><span class="relicNote">'+escapeEntry(relics)+'</span>':'')+'</small></div>').join('')||'<div class="emptylog">'+icon('grid')+'黑方先行，横竖斜连成五子获胜</div>';
 }
 function cardHTML(i,p){
  let a=G.ps[p],spent=i!==10&&a.used.includes(i)||G.mode===6&&a.cd[i]>0,c=cost(G,i,p);
@@ -1260,8 +1364,9 @@ function enemyBar(){
  const el=$('forecast');el.hidden=!tower(G);
  if(!tower(G)){el.innerHTML='';return}
  const a=G.ps[2],left=waitToCast(G),ready=a.hand.filter(i=>!skillWait(G,i));
- const tag=!a.hand.length?'无技能':left&&a.castAt!=null?'冷却 '+left+' 回合':a.ban?'禁言 '+Number(a.ban)+' 回合':left?'再下 '+left+' 手解禁':!ready.length?'单招冷却中':ready.some(i=>cost(G,i,2)<=Math.min(8,a.e+(G.turn===1?1:0)))?'已解禁':'蓄能中';
- el.innerHTML='<span>'+icon('eye')+' 对手明牌 <small>'+tag+'</small>'+icon('arrow')+'</span>'+
+ const tag=!a.hand.length?'无技能':left&&a.castAt!=null?'冷却 '+left+' 回合':a.ban?'禁言 '+Number(a.ban)+' 回合':left?'再下 '+left+' 手解禁':!ready.length?'单招冷却中':ready.some(i=>cost(G,i,2)<=a.e)?'已解禁':'蓄能中';
+ const locks=bossFight(G)?'<span class="bossClock">首领封锁 '+(G.bossBlocks?.length||0)+' 处<small>还剩 '+shiftIn(G)+' 回合更换</small></span>':'';
+ el.innerHTML=locks+'<span>'+icon('eye')+' 对手明牌 <small>'+tag+'</small>'+icon('arrow')+'</span>'+
  (a.hand.length?'<span class="foeSpells">'+a.hand.map(i=>'<b>'+skillPic(i)+SKILLS[i][0]+(repeatLeft(G,i)?' · '+repeatLeft(G,i)+'回合':'')+'</b>').join('')+'</span>':'');
 }
 function cardsView(){
@@ -1289,10 +1394,11 @@ function statusView(){
  const hint=last&&(G.net&&last.p!==G.net.my||vsAI(G)&&last.p===2||privateGame(G))?'对手'+escapeEntry(last.text)+(last.address?' '+escapeEntry(last.address):''):(plain(G)?'点击棋盘落子':'落子或使用技能');
  const ai=botTurn(),done=G.winner!==null,a=G.ps[G.turn],act=G.net?'轮到你':vsAI(G)?'轮到你':'轮到'+owner(G.turn);
  let status=G.net&&netUndo.active()?'正在确认悔棋…':done?G.winner===0?'平局':owner(G.winner)+'获胜':waiting(G)?(connected()?'等待好友落子…':'等待重新连接…'):ai?'对手思考中…':sel===-2?'破招 · 选'+steps(G,sel)[targets.length]+'移除':a.ban?'已被禁言，请普通落子':sel>=0?spellName(sel,effectOf(G,sel))+' · 请选择'+steps(G,sel)[targets.length]:'<b>'+act+'</b><small>'+hint+'</small>';
- const round=1+Math.floor(G.log.reduce((n,m)=>n+(m.continued?0:m.skill===26?2:1),0)/2);
+ const round=1+completedRounds(G);
  $('status').innerHTML='<i class="statusDot"></i><span>'+(done?'':'第 '+round+' 回合 · ')+status+'</span>';
  const notice=$('ruleNotice');
  const messages=[];
+ if(!done&&last?.shifted)messages.push('首领封锁已更换 · '+G.bossBlocks.length+' 处');
  const defend=$('defend');
  defend.hidden=!canCounter(G)||ai||waiting(G)||sel!==-1;
  if(!defend.hidden)defend.textContent='破招 · 3 能量＋2 子';
@@ -1376,6 +1482,7 @@ function mergeCards(g){
   delete g.crisis;upgradedSave=true;
  }
  recoverGold(g);
+ if(bossFight(g)&&!Array.isArray(g.bossBlocks)){shiftBossBlocks(g);upgradedSave=true}
  const id=i=>i===25?0:i===28?6:i;
  const merge=(o,key)=>{
   if(!Array.isArray(o?.[key]))return;
@@ -1414,6 +1521,7 @@ if(data?.v!==5||!data.slots||!data.stats||!data.meta){
  }
 }
 if(window.songSave?.signed)Object.assign(data,window.songSave.device?.(KEY)||{});
+data.meta.nextRun=supplyIds(data.meta.nextRun);
 
  if(!usable(data.slots[data.last]?.g))data.last=8;
 for(const slot of Object.values(data.slots)){mergeCards(slot?.g);mergeCards(slot?.prev)}
@@ -1585,10 +1693,12 @@ function execute(i,points){
   tone(p===1?490:635,.095,0,'triangle');tone(940,.049,.004);
   if(p===2&&vsAI(G))showLastPoint();
  }
+ const notice=G.log[0].relics||'';
  if(tower(G)&&human&&!G.log[0].continued&&G.winner===null&&encoreIn(G)===12){
   $('cards').scrollTop=0;
-  toast('观众救场！回能 2 点'+(G.newCards.length?' · 获得「'+G.newCards.map(k=>SKILLS[k][0]).join('」「')+'」':''));
- }else if(G.newCards.length&&human&&vsAI(G))toast('抽到「'+G.newCards.map(k=>SKILLS[k][0]).join('」「')+'」');
+  toast((notice?notice+'　':'')+'观众救场！回能 2 点'+(G.newCards.length?' · 获得「'+G.newCards.map(k=>SKILLS[k][0]).join('」「')+'」':''));
+ }else if(notice)toast(notice);
+ else if(G.newCards.length&&human&&vsAI(G))toast('抽到「'+G.newCards.map(k=>SKILLS[k][0]).join('」「')+'」');
  if(G.winner!==null){endEvent(before,points);return true}
  render();save();playScene(before,points);schedule();
  if(!isRun(G)&&randomMode(G))$('cards').scrollTop=0;
@@ -1629,7 +1739,8 @@ function act(k){
   if(targets.includes(k)){targets=[];paint();statusView();return}
   if(sel===-2)toast('请选择自己的实子');
   else if(breaksQuiet(G,sel,k,targets))toast('静如止水追加行动不能连五或长连，请换一个点');
-  else if(effectOf(G,sel)===6&&area(k).some(j=>G.shield[j]===2))toast('免死金牌可抵挡天降正义');
+  else if(effectOf(G,sel)===6&&area(k).some(j=>G.shield[j]))toast('受保护的棋子不会被天降正义清除');
+  else if(effectOf(G,sel)===5&&(targets.length?G.b[k]===3-G.turn&&!G.shield[k]:G.b[k]===G.turn))toast('这次交换会直接连五或长连，请换一枚棋子');
   else if(G.b[k]>3)toast('虚影已占位，轮到施法者时成真');
   else if(effectOf(G,sel)===26)toast('请留出一处不能连五的追加落点');
   else if(effectOf(G,sel)===3&&targets.length&&G.b[k]===G.b[targets[0]])toast('同色棋子不能交换，请选空位或异色棋子');
@@ -1658,7 +1769,8 @@ function undo(){
  clearTimeout(timer);cancelAI();
  const prev=undoList.pop();
  data.stats.skills=Math.max(0,data.stats.skills-G.ps[1].casts-G.ps[2].casts+prev.ps[1].casts+prev.ps[2].casts);
- G=prev;maskHand();if(isRun(G))G.undos=0;
+ if(isRun(G))prev.undos=Math.max(0,G.undos-1);
+ G=prev;maskHand();
  clearPick();$('fx').classList.remove('flash');render();save();tone(362);schedule();
 }
 function begin(g,prev=null){waterUntil=0;window.inkFX?.stop(true);
@@ -1672,6 +1784,7 @@ function begin(g,prev=null){waterUntil=0;window.inkFX?.stop(true);
  $('cards').scrollTop=0;render();save();
  if((randomMode(G)&&!privateGame(G))||(tower(G)&&view==='game'))reveal();
  if(G.winner!==null){if(G.net&&!G.recorded){recordResult();save()}results()}else schedule();
+ if(document.body.scrollTop>0)document.body.scrollTop=0;
  if(window.scrollY>45)window.scrollTo(0,0);
 }
 function openBox(kind,title,body){
@@ -1726,7 +1839,7 @@ function goHome(){
  save();
  clearTimeout(timer);clearPick();maskHand();
  $('cards').innerHTML='';$('toast').classList.remove('show');$('fx').classList.remove('flash');
- view='hall';releaseBoard();save();render();window.scrollTo(0,0);
+ view='hall';releaseBoard();save();render();document.body.scrollTop=0;window.scrollTo(0,0);
 }
 function savedInfo(g){
  if(tower(g)){
@@ -1766,16 +1879,28 @@ function showSetup(){
  const m=chosen,slot=data.slots[m]?.g,exists=ongoing(slot);
  let body='<p>'+MODES[m][1]+'</p>';
  if(m===5||m===8)body='<p>双方各抽 5 张暗牌，首手前可换一批。每行动 5 次再抽 1 张。满能普通落子 4 手额外抽牌，此后每 2 手再抽，施法重置。'+(m===5?'换人时自动藏牌，请交给对方再点开。':'你执黑先手，电脑的手牌保密。')+'</p><div class="summary">'+icon('cards')+' 每方每局可破招一次。解除策反需支付 3 能量并移除 2 枚己棋。力拔山兮命中直接获胜。每方起手各有一招「策反大师」或「影分身」，第 4 次行动起解禁。</div>';
- if(m===7)body='<p>开局随机 4 招，共三层，每层 9–11 关、3–5 条路线，各有一位首领。每战恢复全部招式，击败天元棋圣即可登顶。</p><div class="summary">新旅程 · '+data.meta.max+' 条命 · 12 铜钱<br>对手明牌，输了扣一条命，保留招式重试。<br>战斗赚经验，到局外商店解锁新招与生命。</div>';
+ if(m===7){
+  const list=data.meta.nextRun;
+  body='<p>共三层，每层 9–11 关、3–5 条路线。每战恢复全部招式，打赢天元棋圣即可登顶。三层首领分别封锁 4、6、8 处，每 10 回合更换。</p>'+
+   '<div class="summary">新旅程 · '+data.meta.max+' 条命 · '+(list.includes('purse')?92:12)+' 铜钱 · 起手 '+(list.includes('manual')?6:4)+' 招<br>'+
+   (list.length?'下次出发自动使用 · '+supplyNames(list)+(exists?'<br>继续旧旅程不会消耗。':''):'战斗赚经验，可到局外商店购买下次爬塔的道具。')+'</div>';
+ }
  if([2,4,8].includes(m))body+='<h3>人机难度</h3><div id="levels">'+LEVELS.map((n,j)=>'<button data-level="'+j+'" class="'+(difficulty===j?'picked':'')+'">'+n+'</button>').join('')+'</div>';
  if(supportsPool(m))body+='<h3>新局技能池</h3><div id="pools"><button data-pool="1" class="'+(limited?'picked':'')+'">双方各随机 5 招</button><button data-pool="0" class="'+(!limited?'picked':'')+'">全部招式</button></div><p>本模式不补牌。持续抽牌请选「'+(m===4?'技能人机':'技能竞技')+'」。</p>';
  if(exists)body+='<p class="flavor">已保存 · '+savedInfo(slot)+'</p>';
  openBox('mode',MODES[m][0],'<div class="setupOptions">'+body+'<p id="tapTip">触屏先点预览，再点原位确认。点别处可改选。</p></div>'+'<div class="dialogActions">'+(exists?'<button data-do="continue" class="primary">继续'+(m===7?'爬塔':'对局')+'</button>':'')+'<button class="'+(exists?'':'primary')+'" data-do="new">'+(exists?'重新开始':m===7?'开始新旅程':'开始新局')+'</button></div>');
 }
 function startNew(m,l,pool=false){
- const prev=data.slots[m]?.g,launch=()=>begin(newGame(m,l,freshRun(),undefined,pool));
+ const prev=data.slots[m]?.g,launch=()=>{
+  const r=freshRun();
+  if(m===7)r.supplies=supplyIds(data.meta.nextRun);
+  const next=newGame(m,l,r,undefined,pool);
+  // begin 将新档与已经清空的待用清单一起保存。续关、重试也不用经过此处。
+  if(m===7)data.meta.nextRun=[];
+  begin(next);
+ };
  if(ongoing(prev)){
-  confirmBox('重新开始？','会替换「'+MODES[m][0]+'」的当前进度。'+(tower(prev)?'已经获得的经验与永久解锁会保留。':'其他模式的进度不受影响。'),'确认重新开始',launch,true);
+  confirmBox('重新开始？','会替换「'+MODES[m][0]+'」的当前进度。'+(tower(prev)?'已获得的经验与永久解锁会保留。'+(prev.run.supplies?.length?'当前旅程的限定道具将失效。':'')+(data.meta.nextRun.length?'新旅程将使用「'+supplyNames(data.meta.nextRun)+'」。':''):'其他模式的进度不受影响。'),'确认重新开始',launch,true);
  }else launch();
 }
 function restart(){
@@ -1784,7 +1909,7 @@ function restart(){
 }
 
 function relicView(k,active=false){
- const [title,text,i]=RELICS[k],tag=active?'button':'div';
+ const [title,text]=RELICS[k],tag=active?'button':'div';
  return '<'+tag+(active?' data-prize="'+k+'"':'')+' class="opt line">'+relicPic(k)+'<span><strong>'+title+'</strong><small>'+text+'</small></span>'+(active?icon('arrow'):'')+'</'+tag+'>';
 }
 function results(){
@@ -1796,7 +1921,7 @@ function results(){
  {body=recap+(canUndoLoss()?'<button class="soft netWide" data-do="undoLoss">悔棋 · 回到落子前</button>':'');action='<button data-do="fresh" class="primary">再来一局</button>'}
  openBox('result',title,body+'<div class="dialogActions"><button data-do="close">查看棋盘</button>'+action+'</div>');
 }
-const skillRow=(i,g=G,quote=false)=>'<div class="opt line">'+skillPic(i)+'<span><strong>'+SKILLS[i][0]+(g.mode===6?'':' · '+priceOf(g,i))+'</strong><small>'+desc(g,i)+'</small>'+(quote?'<em class="quip">「'+SKILLS[i][3]+'」</em>':'')+'</span></div>';
+const skillRow=(i,g=G,quote=false,side=1)=>'<div class="opt line">'+skillPic(i)+'<span><strong>'+SKILLS[i][0]+(g.mode===6?'':' · '+baseCost(g,i,side))+'</strong><small>'+desc(g,i)+'</small>'+(quote?'<em class="quip">「'+SKILLS[i][3]+'」</em>':'')+'</span></div>';
 function resources(){
  const r=G.run;
  return '<div class="resources">'+hpView(G)+coins(r.coins)+'<button data-do="bag">'+icon('cards')+' 行囊 · '+r.kit.length+' 招 '+icon('arrow')+'</button></div>';
@@ -1841,7 +1966,8 @@ function routePreview(r,j){
 function routeChoices(r){
  const pre=r.floor===0&&tier(r)===1;
  const heading=pre?'本次起手招式':'随身招式';
- return '<div class="row"><h3>'+icon('cards')+heading+'</h3>'+(pre?'<button class="soft" data-act="roll" '+(r.mulligan?'':'disabled')+'>'+icon('dice')+(r.mulligan?'换一批 · 1':'已换牌')+'</button>':'<button class="soft" data-do="bag">查看详情</button>')+'</div>'+
+ return '<div class="row"><h3>'+icon('cards')+heading+'</h3>'+(pre?'<button class="soft" data-act="roll" '+(r.mulligan?'':'disabled')+'>'+icon('dice')+(r.mulligan?'换一批 · '+r.mulligan:'已换牌')+'</button>':'<button class="soft" data-do="bag">查看详情</button>')+'</div>'+
+ (pre&&r.supplies?.length?'<div class="provisions">'+icon('chest')+' 本次已启用 · '+supplyNames(r.supplies)+(packed(r,'treasure')?'<br>奇珍匣开出 · '+r.items.map(k=>RELICS[k][0]).join('、'):'')+'</div>':'')+
  (pre?'<div class="shortList">'+r.kit.map(i=>skillRow(i)).join('')+'</div>':'<div class="chips">'+r.kit.map(i=>'<span>'+skillPic(i)+SKILLS[i][0]+'</span>').join('')+'</div>')+
  '<h3>'+icon('tower')+(r.floor===r.paths.length-1?'首领战':pre?'第一战':'选择去处')+'</h3>'+
  r.paths[r.floor].map(({key,skills},j)=>{
@@ -1849,21 +1975,22 @@ function routeChoices(r){
   const f=FOES[key],e=EVENTS[key];
   const tag=f?f.grade+' · '+foeName(r,key):e[0],desc=f?(skills.length?'明牌 · '+skills.map(i=>SKILLS[i][0]).join('、'):'只会下棋，没有技能'):e[1];
   return '<div class="choice"><button data-node="'+j+'">'+(f?avatar(f.face,2):pic(({rest:60,chest:61,shop:62,relic:53})[key]))+
-  '<span><strong>'+tag+'</strong><small>'+desc+'</small>'+routePreview(r,j)+(f?'<small class="earn">'+(key==='boss'&&tier(r)<3?'35 铜钱 · ':f.coins?f.coins+' 铜钱 · ':'')+f.xp+' 基础经验</small>':'')+'</span><b>'+(f?'迎战':'进入')+icon('arrow')+'</b></button>'+(f&&skills.length?'<button data-view="'+j+'">'+icon('eye')+' 查看对手招式</button>':'')+'</div>';
- }).join('')+'<small>'+(pre?'每战恢复所有招式。输棋扣一条命，可原地再战。':'根据地图连线选择下一关，战斗另计表现经验。')+'</small>';
+  '<span><strong>'+tag+'</strong><small>'+desc+'</small>'+(key==='boss'?'<small class="ahead">封锁 '+bossCount(r)+' 处 · 每 10 回合更换</small>':'')+routePreview(r,j)+(f?'<small class="earn">'+(key==='boss'&&tier(r)<3?'35 铜钱 · ':f.coins?f.coins+' 铜钱 · ':'')+f.xp+' 基础经验</small>':'')+'</span><b>'+(f?'迎战':'进入')+icon('arrow')+'</b></button>'+(f&&skills.length?'<button data-view="'+j+'">'+icon('eye')+' 查看对手招式</button>':'')+'</div>';
+ }).join('')+'<small>'+(pre?'每战恢复所有招式。战败后若还有生命，可原地再战。':'根据地图连线选择下一关，战斗另计表现经验。')+'</small>';
 }
 function eventView(r){
  if(r.phase==='shop'||r.phase==='chest'){
   const clean=distinctStock(r,r.offer);
   if(clean.length!==r.offer?.length)r.offer=makeOffer(G);
  }
+ const fee=refreshFee(r);
  const freshRelic=relicPool.some(k=>!r.items.includes(k)&&!r.relics?.includes(k));
  const shop=r.phase==='shop',rest=r.phase==='rest',learn=shop||r.phase==='chest';
- return '<div class="row"><h3>'+icon(EVENTS[r.phase][2])+EVENTS[r.phase][0]+'</h3>'+(!learn?'<button class="soft" data-act="relicRoll" '+(r.coins<8||!freshRelic?'disabled':'')+'>'+icon('dice')+(freshRelic?'刷新 · 8 铜钱':'无新宝物')+'</button>':shop?'<button class="soft" data-act="refresh" '+(!r.refresh||r.coins<8?'disabled':'')+'>'+icon('dice')+(r.refresh?'刷新 · 8 铜钱':'已刷新')+'</button>':'')+'</div>'+
+ return '<div class="row"><h3>'+icon(EVENTS[r.phase][2])+EVENTS[r.phase][0]+'</h3>'+(!learn?'<button class="soft" data-act="relicRoll" '+(r.coins<fee||!freshRelic?'disabled':'')+'>'+icon('dice')+(freshRelic?(fee?'刷新 · 8 铜钱':'免费刷新'):'无新宝物')+'</button>':shop?'<button class="soft" data-act="refresh" '+(!r.refresh||r.coins<8?'disabled':'')+'>'+icon('dice')+(r.refresh?'刷新 · 8 铜钱':'已刷新')+'</button>':'')+'</div>'+
  '<p>'+(learn&&!r.offer.length?'本次可用的新招式已领完，可直接离开。':learn?(shop?'选购一招，或留下铜钱继续登塔。':'任选一招带走，也可将宝箱折成铜钱。'):!r.relics.length?'宝物已集齐，可离开。':'选一项带走，宝物在本次登塔中持续生效。')+'</p><div class="stack">'+
  (learn?r.offer.map(i=>{
   const fee=shop?shopCost(i):0;
-  return '<button class="opt line" data-act="learn" data-val="'+i+'" '+(r.coins<fee?'disabled':'')+'>'+skillPic(i)+'<span><strong>'+SKILLS[i][0]+' · '+priceOf(G,i)+' 能量</strong><small>'+desc(G,i)+'</small></span><b>'+(shop?coins(fee):'习得')+'</b></button>';
+  return '<button class="opt line" data-act="learn" data-val="'+i+'" '+(r.coins<fee?'disabled':'')+'>'+skillPic(i)+'<span><strong>'+SKILLS[i][0]+' · '+baseCost(G,i)+' 能量</strong><small>'+desc(G,i)+'</small></span><b>'+(shop?coins(fee):'习得')+'</b></button>';
  }).join(''):(rest?'<button class="opt line" data-act="heal" '+(r.hp>=r.max?'disabled':'')+'>'+pic(60)+'<span><strong>再续一杯</strong><small>'+(r.hp>=r.max?'生命已满':'恢复 1 条命')+'</small></span></button>':'')+
  r.relics.map(k=>'<button class="opt line" data-act="take" data-val="'+k+'">'+relicPic(k)+'<span><strong>'+RELICS[k][0]+'</strong><small>'+RELICS[k][1]+'</small></span>'+icon('arrow')+'</button>').join(''))+
  '</div><button class="soft leave" data-act="skip">'+(shop?'不买了，离开':rest?'跳过休整':'跳过，获得 12 铜钱')+icon('arrow')+'</button>';
@@ -1875,7 +2002,7 @@ function routeView(){
 function showBag(){
  if(!tower(G))return;
  const r=G.run;
- openBox('bag','随身行囊','<p>'+r.hp+' / '+r.max+' 条命 · '+r.coins+' 铜钱 · 本次获得 '+r.xp+' 经验</p><h3>招式 · 每战恢复</h3><div class="stack">'+r.kit.map(i=>skillRow(i)).join('')+'</div><h3>宝物 · 持续生效</h3><div class="stack">'+(r.items.map(k=>relicView(k)).join('')||'<p>前往藏宝阁或山间茶馆寻找宝物。</p>')+'</div>');
+ openBox('bag','随身行囊','<p>'+r.hp+' / '+r.max+' 条命 · '+r.coins+' 铜钱 · 本次获得 '+r.xp+' 经验</p>'+(r.supplies?.length?'<h3>本次旅程限定</h3><div class="stack">'+supplyIds(r.supplies).map(k=>supplyRow(k,r)).join('')+'</div>':'')+'<h3>招式 · 每战恢复</h3><div class="stack">'+r.kit.map(i=>skillRow(i)).join('')+'</div><h3>宝物 · 持续生效</h3><div class="stack">'+(r.items.map(k=>relicView(k)+(k==='phoenix'&&r.featherUsed?'<small>本趟已触发，羽毛已耗尽</small>':'')).join('')||'<p>前往藏宝阁或山间茶馆寻找宝物。</p>')+'</div>');
 }
 function previewEnemy(j){
  if(!tower(G))return;
@@ -1886,34 +2013,52 @@ function foeInfo(key,skills,live=false){
  const f=FOES[key],boss=key==='boss',a=G.ps[2];
  openBox('enemy',foeName(G.run,key)+' · '+f.grade,'<p>棋力 · '+LEVELS[f.level]+(live?'　当前能量 '+a.e+' / 8':'')+'</p><p>'+
  (!skills.length?'这位小童只会普通落子。':'对手第 '+(boss?4:3)+' 次行动起可施法，所有招式用后保留，共享 3 回合冷却。同一招冷却 '+repeatDelay(key)+' 回合，两者同时计时。冷却结束仍需满足能量与落点条件。')+
- (key==='mid'?'开局随机封锁两点。':['fire','moon'].includes(key)?'开局随机封锁五点。':'')+'</p><div class="relicopts">'+skills.map(i=>'<div>'+skillRow(i)+(live&&repeatLeft(G,i)?'<small>本招还需冷却 '+repeatLeft(G,i)+' 回合</small>':'')+'</div>').join('')+'</div>'+(live&&skills.length?'<p>'+(waitToCast(G)?(a.castAt==null?'首次施法还需行动 '+waitToCast(G)+' 次':'全套招式冷却剩余 '+waitToCast(G)+' 回合'):'共享冷却已结束')+'</p>':''));
+ (boss?'本层首领设 '+bossCount(G.run)+' 处金边封锁，每 10 个完整回合更换。可用天降正义或大扫除清除。'+(live&&bossFight(G)?'距下次更换还有 '+shiftIn(G)+' 回合。':''):key==='mid'?'开局随机封锁两点。':['fire','moon'].includes(key)?'开局随机封锁五点。':'')+'</p><div class="relicopts">'+skills.map(i=>'<div>'+skillRow(i,G,false,2)+(live&&repeatLeft(G,i)?'<small>本招还需冷却 '+repeatLeft(G,i)+' 回合</small>':'')+'</div>').join('')+'</div>'+(live&&skills.length?'<p>'+(waitToCast(G)?(a.castAt==null?'首次施法还需行动 '+waitToCast(G)+' 次':'全套招式冷却剩余 '+waitToCast(G)+' 回合'):'共享冷却已结束')+'</p>':''));
 }
 function towerResult(){
  const r=G.run,over=r.phase==='over',win=G.winner===1,clear=cleared(r);
- const title=clear?'登顶成功！':!r.hp?'本次旅程结束':win?'击败了'+towerName(G):G.winner===0?'平局，再来一盘':'惜败，失去一条命';
- const msg=over?'本次共赢下 '+r.wins+' 战，获得 '+r.xp+' 经验。解锁与经验会保留。':win?'带着全部招式与宝物，前往第 '+(r.foe==='boss'?(tier(r)+1)+' 层':(r.floor+2)+' 关')+'。':'招式和宝物全部保留。重试时额外获得 '+Math.min(2,r.attempt)+' 点初始能量。';
- openBox('result',title,'<div class="line resultInfo">'+hpView(G)+'<span>+'+G.gained.xp+' 经验'+(G.merit?'（含表现 '+G.merit+'）':'')+(G.gained.coins?'　+'+G.gained.coins+' 铜钱':'')+(G.healed?'　+1 条命':'')+'</span></div>'+(G.merit?'<p class="flavor">表现经验已入账 · 行动 +'+Math.min(6,Math.floor(G.ps[1].moves/2))+' · 施法 +'+Math.min(3,G.ps[1].casts)+' · 连子 +'+(G.merit-Math.min(6,Math.floor(G.ps[1].moves/2))-Math.min(3,G.ps[1].casts))+'</p>':'')+(G.cashout?'<p class="summary">通关结余 '+G.cashout.coins+' 铜钱，折合 '+G.cashout.xp+' 经验（已计入）</p>':'')+'<p class="flavor">'+msg+'</p><p>'+titleOf(G)+' · 共 '+handsPlayed(G)+' 手 · 我方施法 '+G.ps[1].casts+' 次</p>'+
+ const title=clear?'登顶成功！':!r.hp?'本次旅程结束':win?'击败了'+towerName(G):G.winner===0?'平局，再来一盘':G.wardSaved?'护心灯生效，本层首次战败不扣命':G.revived?'涅槃羽护住了最后一条命':'惜败，失去一条命';
+ const msg=over?'本次共赢下 '+r.wins+' 战，获得 '+r.xp+' 经验。解锁与经验会保留。':win?'带着全部招式与宝物，前往第 '+(r.foe==='boss'?(tier(r)+1)+' 层':(r.floor+2)+' 关')+'。':'重试保留招式、宝物和本次旅程道具。下局初始能量 '+startingEnergy(G,r.attempt+1)+' / 8。';
+ openBox('result',title,'<div class="line resultInfo">'+hpView(G)+'<span>+'+G.gained.xp+' 经验'+(G.merit?'（含表现 '+G.merit+'）':'')+(G.gained.coins?'　+'+G.gained.coins+' 铜钱'+(has(G,'purse')?'（含聚宝盆 +6）':''):'')+(G.healed?'　+1 条命':'')+'</span></div>'+(G.merit?'<p class="flavor">表现经验已入账 · 行动 +'+Math.min(6,Math.floor(G.ps[1].moves/2))+' · 施法 +'+Math.min(3,G.ps[1].casts)+' · 连子 +'+(G.merit-Math.min(6,Math.floor(G.ps[1].moves/2))-Math.min(3,G.ps[1].casts))+'</p>':'')+(G.cashout?'<p class="summary">通关结余 '+G.cashout.coins+' 铜钱，折合 '+G.cashout.xp+' 经验（已计入）</p>':'')+'<p class="flavor">'+msg+'</p><p>'+titleOf(G)+' · 共 '+handsPlayed(G)+' 手 · 我方施法 '+G.ps[1].casts+' 次</p>'+
  '<div class="dialogActions">'+(over?'<button data-do="shop">局外商店</button><button class="primary" data-do="fresh">重新爬塔</button>':'<button data-do="close">查看棋盘</button><button class="primary" data-do="'+(win?'advance':'retry')+'">'+(win?'继续爬塔':'再战本关')+'</button>')+'</div><button class="minor" data-do="mode">返回大厅</button>');
 }
 
-function showShop(message=''){
+function supplyRow(k,activeRun=null){
+ const [name,price,mark,desc]=SUPPLIES[k];
+ const got=data.meta.nextRun.includes(k);
+ const state=activeRun&&k==='ward'?(wardReady(activeRun)?' · 本层可用':' · 本层已用'):'';
+ const action=activeRun?'':'<button class="soft" data-buy="'+k+'" '+(got||data.meta.xp<price?'disabled':'')+' aria-label="'+name+(got?' 已备好':' '+price+' 经验')+'">'+(got?icon('check')+'已备好':price+' 经验')+'</button>';
+ return '<div class="opt line supply '+(got&&!activeRun?'prepared':'')+'"><span class="supplyMark '+k+'">'+icon(mark)+'</span><span><strong>'+name+state+'</strong><small>'+desc+'</small></span>'+action+'</div>';
+}
+function showShop(message='',tab){
  const m=data.meta,lifeCost=m.max===3?100:200;
+ const complete=m.max>=5&&Object.keys(UNLOCKS).every(k=>m.unlocked.includes(+k));
+ const travel=tab?tab==='travel':complete||m.nextRun.length>0;
+ const keep=modalKind==='shop'&&dlg.open&&message&&typeof message==='string'?dlg.scrollTop:0;
  const item=(art,name,detail,k,cost,got)=>'<div class="opt line">'+art+'<span><strong>'+name+'</strong><small>'+detail+'</small></span><button class="soft" data-buy="'+k+'" '+(got||m.xp<cost?'disabled':'')+'>'+(got?'已解锁':cost+' 经验')+'</button></div>';
+ const permanent='<h3>初始生命 · '+m.max+' / 5</h3>'+item(pic(59),m.max<5?'第 '+(m.max+1)+' 条命':'生命已满级','下次新开爬塔时生效','life',lifeCost,m.max>=5)+
+ '<h3>爬塔招式 · '+m.unlocked.length+' / 6</h3><p>永久解锁后，新招有机会出现在爬塔的宝箱和商店中。</p><div class="stack">'+
+ Object.entries(UNLOCKS).map(([k,c])=>item(skillPic(+k),SKILLS[k][0]+' · '+SKILLS[k][1]+' 能量',SKILLS[k][2],k,c,m.unlocked.includes(+k))).join('')+'</div>';
+ const supplies='<p>下次新开五子棋爬塔时自动使用，仅该趟有效。继续旧档不消耗。每种限购一件，不同道具可叠加。</p>'+
+ '<div class="stack">'+Object.keys(SUPPLIES).map(k=>supplyRow(k)).join('')+'</div>';
  openBox('shop','局外商店','<div class="account"><b>等级 '+level()+'</b><span>可用 <strong>'+m.xp+'</strong> 经验</span></div><div class="meter"><i style="width:'+m.total%100+'%"></i></div><p>累计 '+m.total+' 经验，距升级还差 '+(100-m.total%100)+'。消费经验不会降级。</p>'+
- (typeof message==='string'&&message?'<p class="flavor" role="status">'+message+'</p>':'')+
- '<h3>初始生命 · '+m.max+' / 5</h3>'+item(pic(59),m.max<5?'第 '+(m.max+1)+' 条命':'生命已满级','下次新开爬塔时生效','life',lifeCost,m.max>=5)+
- '<h3>爬塔招式 · '+m.unlocked.length+' / 6</h3><p>用爬塔赚来的经验永久解锁。新招有机会出现在之后的宝箱和商店中，普通对战不受影响。</p><div class="stack" style="margin-top:12px">'+
- Object.entries(UNLOCKS).map(([k,c])=>item(skillPic(+k),SKILLS[k][0]+' · '+SKILLS[k][1]+' 能量',SKILLS[k][2],k,c,m.unlocked.includes(+k))).join('')+'</div><button class="minor" data-do="close">返回</button>');
+ '<div class="shopTabs" role="group" aria-label="商品类型"><button data-shop="permanent" aria-pressed="'+!travel+'">永久解锁</button><button data-shop="travel" aria-pressed="'+travel+'">下次爬塔'+(m.nextRun.length?' · '+m.nextRun.length:'')+'</button></div>'+
+ (typeof message==='string'&&message?'<p class="flavor" role="status">'+message+'</p>':'')+(travel?supplies:permanent)+'<button class="minor" data-do="close">返回</button>');
+ if(keep)dlg.scrollTop=keep;
 }
 function buy(k){
- const m=data.meta,life=k==='life';
- if(modalKind!=='shop'||(life?m.max>=5:!Object.prototype.hasOwnProperty.call(UNLOCKS,k)||m.unlocked.includes(+k)))return;
- const price=life?(m.max===3?100:200):UNLOCKS[k];
- if(m.xp<price)return;
+ if(modalKind!=='shop'||!dlg.open)return;
+ const m=data.meta,life=k==='life',supply=Object.prototype.hasOwnProperty.call(SUPPLIES,k);
+ if(supply?m.nextRun.includes(k):life?m.max>=5:!Object.prototype.hasOwnProperty.call(UNLOCKS,k)||m.unlocked.includes(+k))return;
+ const price=supply?SUPPLIES[k][1]:life?(m.max===3?100:200):UNLOCKS[k];
+ if(!Number.isFinite(m.xp)||m.xp<price)return;
  m.xp-=price;
- if(life)m.max++;else m.unlocked.push(+k);
+ if(supply)m.nextRun.push(k);
+ else if(life)m.max++;
+ else m.unlocked.push(+k);
  save();if(view==='hall')hallView();tone(660);tone(880,.2,.1);
- showShop(life?'下次爬塔将带着 '+m.max+' 条命出发。':'「'+SKILLS[k][0]+'」已加入爬塔奖励池。');
+ if(supply)showShop('「'+SUPPLIES[k][0]+'」已备好，下次新开爬塔自动使用。','travel');
+ else showShop(life?'下次爬塔将带着 '+m.max+' 条命出发。':'「'+SKILLS[k][0]+'」已加入爬塔奖励池。','permanent');
 }
 
 function showJourney(){
@@ -1934,14 +2079,15 @@ function showHelp(){
  const intro='<p>黑方先手。横、竖或斜线连成至少五子获胜，无禁手。棋盘填满无人获胜即为平局。</p>';
  const section=(h,p)=>'<h3>'+h+'</h3><p>'+p+'</p>';
  const dark=section('技能竞技 · 技能人机','各自随机抽 5 张牌，首手前可换一批。满 8 能量时，连续普通落子 4 手额外抽 1 张，此后每 2 手再抽 1 张。施法后重新计数。额外补牌与常规抽牌独立。免死金牌可反复使用，力拔山兮未命中时留牌，其他牌用完弃掉。每行动 5 次补 1 张。双方起手各有一张强牌，自己的第 4 次行动起才能使用。双方手牌保密，已出过的招式可在战报中查看。同屏时请在换人后再查看手牌。');
- const climb=section('奇妙爬塔','三层地图，每层 9–11 关，3–5 条路线。顺着连线前进，击败第三层首领登顶。茶馆和藏宝阁可花 8 铜钱换宝物。起手随机 4 招，第一战前可换一批。玩家的一般招式每战限用一次，临时借来的招式只在当局有效。再来一遍遇到已持有招式时改抽一张基础牌。对手技能随机生成并公开，同关重试不换招。怪物施法后保留技能，全部招式共享 3 回合冷却。同一招在精英怪手中冷却 4 回合，首领冷却 5 回合，两种冷却同时计时。普通怪随机封 2 点，精英随机封 5 点。免死金牌会保留。满能连续普通落子 4 手借 1 张牌，此后每 2 手再借 1 张，施法重置。')+
- '<p>观众救场 · 每行动 12 次，回复 2 点能量，从「策反大师」「影分身」「拆东补西」中随机借一招。若三招都在手里，就只回能量。</p><p>输棋扣一条命，平局不扣命。可原地再战，初始能量每次增加 1 点，最多加 2 点。每战能悔棋一次。每战根据胜负、施法和棋局表现发经验，直接计入局外商店。主动认输不计。</p>'+
- '<p>登顶后每 5 枚剩余铜钱折合 1 点局外经验。岔路处可选择去向。宝箱和商店随机给出三招，可选一招或跳过。铜钱只供本次登塔使用。经验可在局外商店解锁新招和初始生命，累计每 100 经验升一级。</p>';
+ const climb=section('奇妙爬塔','三层地图，每层 9–11 关，3–5 条路线。顺着连线前进，击败第三层首领登顶。藏宝阁三选一，茶馆二选一。每次刷新宝物花 8 铜钱，持有如意算盘时每处首次刷新免费。临时借牌仅本战有效，基础牌已齐时不再补发。通常起手 4 招，可换一批。局外商店的「下次爬塔」道具只在下一趟新旅程生效，继续旧档不消耗，同一趟重试和换层保留效果。在行囊里可查看本次道具。玩家的一般招式每战限用一次，临时借来的招式只在当局有效。再来一遍遇到已持有招式时改抽一张基础牌。对手技能随机生成并公开，同关重试不换招。怪物施法后保留技能，全部招式共享 3 回合冷却。同一招在精英怪手中冷却 4 回合，首领冷却 5 回合，两种冷却同时计时。普通怪随机封 2 点，精英随机封 5 点。三层首领分别封锁 4、6、8 个空位，标为金边菱形。每过 10 个完整回合，首领封锁换位，不影响技能封锁。免死金牌会保留。满能连续普通落子 4 手借 1 张牌，此后每 2 手再借 1 张，施法重置。')+
+ '<p>观众救场 · 每行动 12 次，回复 2 点能量，从「策反大师」「影分身」「拆东补西」中随机借一招。若三招都在手里，就只回能量。</p><p>输棋通常扣一条命，平局不扣命。护心灯每层可免去一次扣命，最后一条命优先用护心灯，再用涅槃羽。原地再战时，初始能量每次增加 1 点，最多加 2 点，总能量上限 8。每战能悔棋一次，持回梦枕可悔两次。每战根据胜负、施法和棋局表现发经验，直接计入局外商店。主动认输不计。</p>'+
+ '<p>登顶后每 5 枚剩余铜钱折合 1 点局外经验。岔路处可选择去向。宝箱和商店随机给出三招，可选一招或跳过。铜钱只供本次登塔使用。局外商店可用经验解锁新招、增加初始生命，或购买下次爬塔的道具。累计每 100 经验升一级。</p>';
  const old=['','两人同屏对弈，轮流落子。','你执黑先手，可选择电脑难度。输棋后可在结算框或棋盘下悔棋，撤回最后一轮。','两人同屏轮流行动，免死金牌会留在手中，其他招式限用一次。','你执黑先手，双方免死金牌会留在手中，其他招式限用一次。','','无限能量，不含高利贷和现学现卖。免死金牌可反复用，其他技能施法后再行动 3 次可重用。'];
- const details=game?(tower(G)?climb:duel(G)?dark:section(MODES[m][0],old[m]+(supportsPool(m)?(G.limited?'双方各随机获得 5 招，不补牌。':'双方均可使用全部招式。'):''))):dark+climb;
+ const catalog='<details><summary>爬塔宝物图鉴 · '+relicPool.length+' 件</summary><div class="stack">'+relicPool.map(k=>relicView(k)).join('')+'</div></details>';
+ const details=game?(tower(G)?climb+catalog:duel(G)?dark:section(MODES[m][0],old[m]+(supportsPool(m)?(G.limited?'双方各随机获得 5 招，不补牌。':'双方均可使用全部招式。'):''))):dark+climb+catalog;
  const index=g=>{const ids=bookIds(g);return '<details><summary>'+MODES[g.mode][0]+' · 技能图鉴 · '+ids.length+' 招</summary><div class="stack">'+ids.map(i=>skillRow(i,g,true)).join('')+'</div></details>'};
- openBox('help','玩法说明',intro+details+(!game||!plain(G)?section('落子与施法','双方各行动一手为一个回合。技能竞技和技能人机每方每局可对策反大师破招一次。需支付 3 能量并选择 2 枚己方实子移除，不能透支，禁言时也能用。力拔山兮命中直接获胜。破招和高利贷都不结束本手。影分身两枚虚影只占位，下一次轮到施法者时成真。连落多子只算一手。现学现卖会立即施放对手最近用的招式，按该招选点，只支付现学现卖的费用，不额外落子。对手未施法时改用飞沙走石。点击技能，按提示在棋盘选点，再点技能或按 Esc 取消。红金圈是策反标记，下一次轮到施法方时生效，可移走或保护解除。金色叉号是飞沙走石的临时封锁。青色单圈代表普通保护，青色双圈代表免死金牌，可抵挡天降正义。选技能时黄色圈提示可选目标。方形路障不可落子。乾坤大挪移可移动双方棋子，包括保护棋，异色可交换，同色不可交换。高利贷借能后仍可落子或施放技能。若同时连五，施法方获胜。')+(m===6?'':'<p>闪电数字为能量消耗。通常初始 3 点，换手时接手方恢复 1 点，最多 8 点。禁言时只能普通落子。</p>')+(game?index(G):index({mode:5})+index({mode:7})):'')+
- section('好友联机','房主建房，把邀请链接或 7 位房间码发给好友。对局中点「申请悔棋」，经对方同意后退回你上次行动前，之后的应手也会撤回。拒绝、关闭或超时都保留原局面。两人同意再战后自动换先手。返回大厅会断开连接，先由房主重连房间，好友再用原设备重连。')+section('进度与操作','点顶部「返回大厅」保存离开。大厅列出未完成的进度，可直接继续或重新开始。六种玩法各有一个存档。手机先点交叉点预览，再点同一点确认。点别处改选，按「取消预览」清除。多步技能逐点确认。鼠标单击落子，也可用方向键移动，回车落子。经典人机落败时可以在结算面板悔棋，撤销本次负场。换设备可用「存档与同步」迁移进度。')+'<hr><small>技能五子棋 · 不讲武德　V6.0　松月棋社</small>');
+ openBox('help','玩法说明 <small class="release">v5.6</small>',intro+details+(!game||!plain(G)?section('落子与施法','双方各行动一手为一个回合。技能竞技和技能人机每方每局可对策反大师破招一次。需支付 3 能量并选择 2 枚己方实子移除，不能透支，禁言时也能用。力拔山兮命中直接获胜。破招和高利贷都不结束本手。影分身两枚虚影先占位，下一次轮到施法者时成真。可在成真前抢先取胜、拆掉相连的实子，或用天降正义清除虚影。连落多子只算一手。现学现卖会立即施放对手最近用的招式，按该招选点，只支付现学现卖的费用，不额外落子。对手未施法时改用飞沙走石。点击技能，按提示在棋盘选点，再点技能或按 Esc 取消。红金圈是策反标记，下一次轮到施法方时生效，可移走或保护解除。金色叉号是飞沙走石的临时封锁。青色单圈代表普通保护，双圈代表免死金牌，均可抵挡天降正义。你中有我在所有模式下都不能直接换出己方五连或长连。此路不通先落一子，再封锁另一处空位。选技能时黄色圈提示可选目标。方形路障不可落子。乾坤大挪移可移动双方棋子，包括保护棋，异色可交换，同色不可交换。高利贷借能后仍可落子或施放技能。若同时连五，施法方获胜。')+(m===6?'':'<p>闪电数字为能量消耗。通常初始 3 点。黑白各行动一次后，双方同时恢复 1 点，最多 8 点。跳过和追加手不额外回能。招财锭在普通落子后单独结算。禁言时只能普通落子。</p>')+(game?index(G):index({mode:5})+index({mode:7})):'')+
+ section('好友联机','房主建房，把邀请链接或 7 位房间码发给好友。对局中点「申请悔棋」，经对方同意后退回你上次行动前，之后的应手也会撤回。拒绝、关闭或超时都保留原局面。两人同意再战后自动换先手。返回大厅会断开连接，先由房主重连房间，好友再用原设备重连。')+section('进度与操作','点顶部「返回大厅」保存离开。大厅列出未完成的进度，可直接继续或重新开始。六种玩法各有一个存档。手机先点交叉点预览，再点同一点确认。点别处改选，按「取消预览」清除。多步技能逐点确认。鼠标单击落子，也可用方向键移动，回车落子。经典人机落败时可以在结算面板悔棋，撤销本次负场。换设备可用「存档与同步」迁移进度。')+'<hr><small>技能五子棋 · 不讲武德　松月棋社</small>');
 }
 function showEnemy(){
  if(tower(G)&&G.run.foe)return foeInfo(G.run.foe,G.run.enemy,true);
@@ -1949,7 +2095,7 @@ function showEnemy(){
 }
 
 // 房间信令只负责找到对手。只同步公开棋步，两端分别持有自己的暗牌和抽牌序列。
-const NETGAME='gomoku',ISGO=NETGAME==='go',VERSION='qipan-540-'+NETGAME;
+const NETGAME='gomoku',ISGO=NETGAME==='go',VERSION='qipan-560-'+NETGAME;
 let link=null,roomMode=5,roomSize=9,peerLoading=null;
 const codes='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const freshCode=(length=7)=>Array.from(crypto.getRandomValues(new Uint8Array(length)),v=>codes[v%32]).join('');
@@ -1994,7 +2140,7 @@ function netMenu(prefill=''){
  '<button data-do="host" class="primary netWide">创建房间</button></div><hr>'+
  '<div class="joinRow"><input id="roomInput" maxlength="7" autocorrect="off" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="输入 7 位房间码" aria-label="房间码" value="'+(goodCode(prefill)?prefill:'')+'"><button class="soft" data-do="join">加入房间</button></div><p id="netNote" role="status"></p>'+
  (goodRoom(data.room)?'<button class="minor" data-do="reconnect">重连上次房间 · '+data.room.net.code+'</button>':'')+
- '<p class="netTip">房间码通过 PeerJS 配对。双方需保持联网。房间服务不可用时，可手动直连。</p><button class="minor manualEntry" data-do="direct">手动直连 · 交换邀请和回信</button>';
+ '<p class="netTip">双方请使用 v5.6 并保持联网。房间码通过 PeerJS 配对。房间服务不可用时，可手动直连。</p><button class="minor manualEntry" data-do="direct">手动直连 · 交换邀请和回信</button>';
  openBox('netmenu',NETGAME==='go'?'围棋 · 好友联机':'五子棋 · 好友联机',config);
  const field=$('roomInput');
  if(field)field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();enterOnline(false,field.value.trim().toUpperCase())}};
@@ -2335,7 +2481,7 @@ const commands={
  journey:showJourney,enemy:showEnemy,result:results,
  retry:()=>{if(!tower(G))return;let next=retryBattle(G);if(next){closeBox();begin(next)}},
  fresh:()=>startNew(G.mode,G.level,G.limited),
- forfeit:()=>confirmBox('本局认输？','将扣除 1 条命。'+(G.run.hp===1?'这是最后一条命，本次爬塔会结束。':'可以保留已获得的招式和宝物，重试本关。'),'确认认输',()=>{
+ forfeit:()=>confirmBox('本局认输？',wardReady(G.run)?'将使用本层护心灯，不扣命，可重试本关。':loot.ready(G)?'将消耗涅槃羽，保留最后一条命并可重试。':'将扣除 1 条命。'+(G.run.hp===1?'这是最后一条命，本次爬塔会结束。':'可以保留已获得的招式和宝物，重试本关。'),'确认认输',()=>{
   clearTimeout(timer);clearPick();G.log.unshift({p:1,text:'认输',address:'',skill:-1});settle(G,2);endEvent()
  },true)
 };
@@ -2360,6 +2506,7 @@ document.addEventListener('click',e=>{
  else if('resume' in d){chosen=+d.resume;commands.continue()}
  else if('node' in d)towerAction('node',d.node);
  else if('act' in d)towerAction(d.act,d.val);
+ else if('shop' in d&&modalKind==='shop')showShop('',d.shop);
  else if('buy' in d)buy(d.buy);
  else if('view' in d)previewEnemy(+d.view);
  else if('pool' in d){limited=d.pool==='1';showSetup()}

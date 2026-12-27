@@ -392,12 +392,12 @@
   const token=/^(room|direct)=/.test(invite||'')?'#'+invite:online?'#online':'';
   if(invite)history.replaceState(history.state,'',location.pathname+location.search+'#'+route);
   const page='./'+kind+'.html';
-  direct.href=page+'?standalone=1'+token;direct.hidden=true;
+  direct.href=page+'?standalone=1&v=560'+token;direct.hidden=true;
   frame=document.createElement('iframe');
   const panel=frame;
   frame.id='gamePage';frame.style.visibility='hidden';
   frame.title=caption;frame.allow='autoplay; clipboard-write';if(local)frame.name='songyue-local';
-  frame.src=page+(local?'':'?v=540')+token;
+  frame.src=page+(local?'':'?v=560')+token;
   frame.addEventListener('load',()=>{
    if(frame!==panel||cover.hidden)return;
    try{if(panel.contentWindow.songGame)return ready(panel.contentWindow)}catch{}
@@ -425,9 +425,9 @@
  function warmLobby(){
   const conn=navigator.connection;
   if(frame||document.hidden||conn?.saveData||conn?.type==='cellular'||conn?.effectiveType&&conn.effectiveType!=='4g')return;
-  for(const path of ['board-v3.css','assets/faces'+(matchMedia('(max-width:900px),(pointer:coarse) and (max-width:1200px)').matches?'-s':'')+'.webp']){
+  for(const path of ['board-v3.css?v=560','assets/faces'+(matchMedia('(max-width:900px),(pointer:coarse) and (max-width:1200px)').matches?'-s':'')+'.webp']){
    const hint=document.createElement('link');hint.rel='prefetch';hint.href='./'+path;
-   hint.as=path.endsWith('css')?'style':'image';
+   hint.as=path.includes('.css')?'style':'image';
    document.head.appendChild(hint);
   }
  }
