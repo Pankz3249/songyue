@@ -1146,7 +1146,7 @@ function statusView(){
  const last=G.log[0];
  const hint=last&&(G.net&&last.p!==G.net.my||vsAI(G)&&last.p===2||privateGame(G))?'对手'+escapeEntry(last.text)+(last.address?' '+escapeEntry(last.address):''):'点棋子查气 · 红圈只剩一气';
  const ai=botTurn(),done=G.winner!==null,a=G.ps[G.turn],act=G.net?'轮到你':vsAI(G)?'轮到你':'轮到'+owner(G.turn);
- let status=done?G.winner===0?'平局':owner(G.winner)+'获胜':waiting(G)?(connected()?'等待好友落子…':'等待重新连接…'):ai?'对手思考中…':a.ban?'已被禁言，请普通落子':sel>=0?goSpell(sel,goEffectOf(G,sel))+' · 请选择'+steps(G,sel)[targets.length]:'<b>'+act+'</b><small>'+hint+'</small>';
+ let status=G.net&&netUndo.active()?'正在确认悔棋…':done?G.winner===0?'平局':owner(G.winner)+'获胜':waiting(G)?(connected()?'等待好友落子…':'等待重新连接…'):ai?'对手思考中…':a.ban?'已被禁言，请普通落子':sel>=0?goSpell(sel,goEffectOf(G,sel))+' · 请选择'+steps(G,sel)[targets.length]:'<b>'+act+'</b><small>'+hint+'</small>';
  if(!done&&G.seals?.length){
   const seal=G.seals[G.seals.length-1];
   status+='<br>'+owner(seal.target)+'禁入四邻剩 '+seal.left+' 手';
@@ -1156,9 +1156,9 @@ function statusView(){
  $('passBtn').hidden=done||ai||waiting(G)||sel>=0;
  $('passBtn').textContent=G.passes?'同意数子':tower(G)?'提议数子':'虚着';
  $('passBtn').title=G.passes?'双方各虚一手，立即按已提子数结算':'放弃本手，请对方按提子数结算';
- $('undo').hidden=!!G.net||sel>=0||done;$('cancel').hidden=sel<0;$('resultBtn').hidden=!done;
- $('undo').disabled=!undoList.length||isRun(G)&&!G.undos;
- $('undo').innerHTML=icon('undo')+'悔棋'+(isRun(G)?' '+G.undos:'');
+ $('undo').hidden=sel>=0||done;$('cancel').hidden=sel<0;$('resultBtn').hidden=!done;
+ $('undo').disabled=G.net?!netUndo.canRequest(G):!undoList.length||isRun(G)&&!G.undos;
+ $('undo').innerHTML=icon('undo')+(G.net?'申请悔棋':'悔棋')+(isRun(G)?' '+G.undos:'');
  const climbBtn=$('climbNext'),review=done&&tower(G)&&G.run.phase==='result';
  climbBtn.hidden=!review;
  if(review){
@@ -1234,6 +1234,7 @@ let undoList=usable(data.slots[slotKey(G)]?.prev)?[data.slots[slotKey(G)].prev]:
 let limited=true,visibleHand=false,view='hall';
 let sel=-1,targets=[],hover=-1,audio=null,timer=0,toastTimer,decision=null,modalKind='',chosen=G.mode,difficulty=G.level;
 const dlg=$('dialog');
+dlg.addEventListener('close',()=>{if(!dlg.open)document.documentElement.classList.remove('dialogOpen')});
 function save(initial=false){
  data.active=view!=='hall';
  if(data.active&&G.net){data.room=G}
@@ -1362,9 +1363,9 @@ function execute(i,points){
  if(waiting(G)||G.winner!==null)return false;
  const p=G.turn,human=!botTurn();
  if(human&&!G.net)remember();
- const before=previousBoard(i);
+ const before=previousBoard(i),prior=G.net&&netUndo.snapshot(G);
  if(!move(G,i,points)){if(human&&!G.net&&(!isRun(G)||G.undos))undoList.pop();return false}
- if(G.net)transmit(i,points);
+ if(G.net){netUndo.remember(G,prior);transmit(i,points)}
  
  if(i!==-2&&G.log[1]?.skill===-2&&vsAI(G)&&p===2)toast('对方选择继续对局');
  clearPick();maskHand();
@@ -1414,9 +1415,11 @@ function chooseSkill(i){
  if($('wood').getBoundingClientRect().top<75)$('wood').scrollIntoView({block:'start',behavior:'smooth'});
 }
 
-function undo(){window.inkFX?.stop(true);
+function undo(){
+ if(G.net)return netUndo.request();
+ window.inkFX?.stop(true);
  hideCast();
- if(G.net||!undoList.length||isRun(G)&&!G.undos||G.winner!==null)return;
+ if(!undoList.length||isRun(G)&&!G.undos||G.winner!==null)return;
  clearTimeout(timer);
  const prev=undoList.pop();
  data.stats.skills=Math.max(0,data.stats.skills-G.ps[1].casts-G.ps[2].casts+prev.ps[1].casts+prev.ps[2].casts);
@@ -1441,12 +1444,24 @@ function openBox(kind,title,body){
  if(kind==='result'){dlg.dataset.verdict=verdict();window.inkFX?.stop()}
  else delete dlg.dataset.verdict;
  cancelAI();clearPreview(true);
+ // 改选阵型、棋盘等设置时保留原来的滚动位置。
+ const samePanel=dlg.open&&kind===modalKind&&(kind==='mode'||kind==='netmenu');
+ const scroll=samePanel?dlg.scrollTop:0,optionsScroll=samePanel?dlg.querySelector('.setupOptions')?.scrollTop:0;
  clearTimeout(timer);modalKind=kind;dlg.dataset.kind=kind;
  $('content').innerHTML='<button class="close" aria-label="关闭" data-do="close">'+icon('close')+'</button><h2 id="dialogTitle">'+title+'</h2>'+body+(view==='hall'||body.includes('data-do="mode"')?'':'<button class="minor leaveHome" data-do="mode">'+icon('home')+' 返回大厅</button>');
- if(!dlg.open)dlg.showModal();
- dlg.scrollTop=0;
+ if(!dlg.open){
+  document.documentElement.classList.add('dialogOpen');
+  dlg.showModal();
+ }
+ dlg.scrollTop=scroll;
+ if(optionsScroll)dlg.querySelector('.setupOptions').scrollTop=optionsScroll;
 }
-function closeBox(){if(modalKind==='netwait'&&!link?.live)stopLink();if(dlg.open)dlg.close();modalKind='';decision=null;schedule()}
+function closeBox(){
+ if(modalKind==='takeback'&&netUndo.prompting())return netUndo.cancel();
+ if(modalKind==='netwait'&&!link?.live)stopLink();
+ if(dlg.open)dlg.close();
+ modalKind='';decision=null;schedule();
+}
 function confirmBox(title,text,ok,fn,danger=false,art=''){
  decision=fn;
  openBox('confirm',title,art+'<p>'+text+'</p><div class="dialogActions"><button data-do="close">取消</button><button class="'+(danger?'danger':'primary')+'" data-do="confirm">'+ok+'</button></div>');
@@ -1552,7 +1567,7 @@ function showSetup(){
  if([2,4,8].includes(m))body+='<h3>人机难度</h3><div id="levels">'+LEVELS.map((n,j)=>'<button data-level="'+j+'" class="'+(difficulty===j?'picked':'')+'">'+n+'</button>').join('')+'</div>';
  if(supportsPool(m))body+='<h3>新局技能池</h3><div id="pools"><button data-pool="1" class="'+(limited?'picked':'')+'">双方各随机 5 招</button><button data-pool="0" class="'+(!limited?'picked':'')+'">全部招式</button></div><p>本模式不补牌。持续抽牌请选「'+(m===4?'技能人机':'技能竞技')+'」。</p>';
  if(exists)body+='<p class="flavor">已保存 · '+savedInfo(slot)+'</p>';
- openBox('mode',MODES[m][0],body+'<p id="tapTip">触屏先点预览，再点原位确认。点别处可改选。</p>'+'<div class="dialogActions">'+(exists?'<button data-do="continue" class="primary">继续'+(m===7?'爬塔':'对局')+'</button>':'')+'<button class="'+(exists?'':'primary')+'" data-do="new">'+(exists?'重新开始':m===7?'开始新旅程':'开始新局')+'</button></div>');
+ openBox('mode',MODES[m][0],'<div class="setupOptions">'+body+'<p id="tapTip">触屏先点预览，再点原位确认。点别处可改选。</p></div>'+'<div class="dialogActions">'+(exists?'<button data-do="continue" class="primary">继续'+(m===7?'爬塔':'对局')+'</button>':'')+'<button class="'+(exists?'':'primary')+'" data-do="new">'+(exists?'重新开始':m===7?'开始新旅程':'开始新局')+'</button></div>');
 }
 function startNew(m,l,pool=false,size=G.n||9,steady=steadyGame(G)){
  const prev=data.slots[slotKey({mode:m,steady})]?.g,launch=()=>begin(newGame(m,l,{...freshRun(),aiStyle:chosenStyle},undefined,pool,size,steady));
@@ -1723,7 +1738,7 @@ function showHelp(){
  const details=game?(tower(G)?climb:duel(G)?dark:section(MODES[m][0],old[m]+(supportsPool(m)?(G.limited?'双方各随机获得 5 招，不补牌。':'双方均可使用全部招式。'):''))):dark+climb;
  const index=g=>{const ids=bookIds(g);return '<details><summary>'+MODES[g.mode][0]+' · 技能图鉴 · '+ids.length+' 招</summary><div class="stack">'+ids.map(i=>skillRow(i,g,true)).join('')+'</div></details>'};
  openBox('help','玩法说明',(game&&vsAI(G)?stylePicker(G.run.aiStyle||'hunt',true):'')+intro+details+(!game||!plain(G)?section('落子与施法','双方各行动一手为一个回合。连落多子只算一手。点击技能，按提示在棋盘选点，再点技能或按 Esc 取消。技能落子也须遵守提子和禁入规则。')+(m===6?'':'<p>闪电数字为能量消耗。通常初始 3 点，换手时接手方恢复 1 点，最多 8 点。非对称模式不会提高自然回能。禁言持续 3 个己方回合，期间可普通落子或虚着。锁魂链单独触发只封一手。</p>')+(game?index(G):index({mode:5})+index({mode:7})):'')+
- section('好友联机','房主建房，把邀请链接或 7 位房间码发给好友。联机局不允许悔棋。两人同意再战后自动换先手。返回大厅会断开连接，先由房主重连房间，好友再用原设备重连。')+section('进度与操作','点顶部「返回大厅」保存离开。大厅列出未完成的进度，可直接继续或重新开始。同一玩法的两种开局分别存档。手机先点交叉点预览，再点同一点确认。点别处改选，按「取消预览」清除。多步技能逐点确认。鼠标单击落子，也可用方向键移动，回车落子。结算后不能悔棋。换设备可用「存档与同步」迁移进度。')+'<hr><small>技能围棋 · 提子为王　V3.0　松月棋社</small>');
+ section('好友联机','房主建房，把邀请链接或 7 位房间码发给好友。对局中点「申请悔棋」，经对方同意后退回你上次行动前，之后的应手也会撤回。拒绝、关闭或超时都保留原局面。两人同意再战后自动换先手。返回大厅会断开连接，先由房主重连房间，好友再用原设备重连。')+section('进度与操作','点顶部「返回大厅」保存离开。大厅列出未完成的进度，可直接继续或重新开始。同一玩法的两种开局分别存档。手机先点交叉点预览，再点同一点确认。点别处改选，按「取消预览」清除。多步技能逐点确认。鼠标单击落子，也可用方向键移动，回车落子。结算后不能悔棋。换设备可用「存档与同步」迁移进度。')+'<hr><small>技能围棋 · 提子为王　V3.0　松月棋社</small>');
 }
 function showEnemy(){
  if(tower(G)&&G.run.foe)return foeInfo(G.run.foe,G.run.enemy,true);
@@ -1731,7 +1746,7 @@ function showEnemy(){
 }
 
 // 房间信令只负责找到对手。只同步公开棋步，两端分别持有自己的暗牌和抽牌序列。
-const NETGAME='go',ISGO=NETGAME==='go',VERSION='qipan-8-'+NETGAME;
+const NETGAME='go',ISGO=NETGAME==='go',VERSION='qipan-540-'+NETGAME;
 let link=null,roomMode=5,roomSize=9,roomSteady=true,peerLoading=null;
 const codes='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const freshCode=(length=7)=>Array.from(crypto.getRandomValues(new Uint8Array(length)),v=>codes[v%32]).join('');
@@ -1739,7 +1754,28 @@ const goodCode=c=>typeof c==='string'&&/^[A-HJ-NP-Z2-9]{7}$/.test(c);
 const goodToken=t=>typeof t==='string'&&/^[A-HJ-NP-Z2-9]{16}$/.test(t);
 const goodRoom=g=>usable(g)&&g.net&&goodCode(g.net.code)&&goodToken(g.net.id)&&Array.isArray(g.net.moves);
 const connected=()=>!!(link?.live&&link.conn?.open);
-const waiting=g=>!!g.net&&(!connected()||g.net.my!==g.turn);
+const waiting=g=>!!g.net&&(!connected()||netUndo.active()||g.net.my!==g.turn);
+const netUndo=window.createOnlineUndo({
+ game:()=>G,connected,sendNet,freshCode,goodToken,save,toast,linkError,stats:()=>data.stats,
+ busy:()=>dlg.open||!!document.querySelector('#cloudBox[open]'),
+ refresh:()=>{clearPreview();render()},
+ show:(outgoing,n)=>{
+  const entry=G.log[n-1];
+  const moveName=entry?escapeEntry(entry.text+(entry.address?' · '+entry.address:'')):'上一次操作';
+  const text=outgoing?'等待对方同意。':'好友想退回上次操作前。';
+  const note=outgoing?'同意后由你重新行动。':'30 秒内未同意，棋局保持不变。';
+  const actions=outgoing?'<button data-do="close">撤回申请</button>':
+   '<button data-do="close">拒绝</button><button data-do="agreeUndo" class="primary">同意悔棋</button>';
+  openBox('takeback',outgoing?'已申请悔棋':'好友申请悔棋','<p>'+text+'将撤销最近 '+n+' 次操作，双方棋盘和资源同步恢复。</p>'+
+   '<div class="summary">从这一步起撤销<br><b>'+moveName+'</b></div><p>'+note+'</p><div class="dialogActions">'+actions+'</div>');
+ },
+ hide:()=>{if(modalKind==='takeback')closeBox()},
+ restored:previous=>{
+  window.inkFX?.stop(true);hideCast();clearPick();maskHand();
+  $('fx').classList.remove('flash');
+  G=previous;render();save();tone(362);
+ }
+});
 const publicRoll=g=>g.net?{seed:(g.net.roll+Math.imul(g.net.moves.length+1,2654435761))>>>0}:g;
 const roomModeName=m=>({1:'经典提子棋',3:'旧版双人',5:'技能竞技',6:'神仙打架'})[m];
 const roomSubtitle=(m,n,steady)=>roomModeName(m)+' · '+paceName({mode:m,steady})+' · '+n+' 路 · 提 '+goal({mode:m,n,steady})+' 子';
@@ -1780,6 +1816,7 @@ function getPeer(){
  return peerLoading;
 }
 function stopLink(){
+ netUndo.reset();
  const ctx=link;link=null;
  if(!ctx)return;
  clearTimeout(ctx.timeout);clearInterval(ctx.heartbeat);
@@ -1859,7 +1896,7 @@ function bindConnection(ctx,conn){
  ctx.conn=conn;ctx.timeout=setTimeout(()=>{if(link===ctx&&!ctx.live)linkError('连接超时，可能是网络限制了点对点连接。')},ctx.manual?240000:22000);
  conn.on('open',()=>{
   if(link!==ctx)return;
-  if(!ctx.host)sendNet({t:'join',v:VERSION,guest:ctx.guest,id:ctx.old?.net.id||'',count:ctx.old?.net.moves.length||0});
+  if(!ctx.host)sendNet({t:'join',v:VERSION,guest:ctx.guest,id:ctx.old?.net.id||'',count:ctx.old?.net.moves.length||0,...netUndo.hello(ctx.old)});
  });
  conn.on('data',msg=>{
   if(link!==ctx)return;
@@ -1890,16 +1927,16 @@ function showMatch(ctx,g){
 function remoteMove(g,m){
  const q=3-g.net.my;
  if(!m||g.turn!==q||!Number.isInteger(m.i)||m.i< (ISGO?-2:-1)||m.i>12||!Array.isArray(m.a)||m.a.length>3||m.a.some(k=>!Number.isInteger(k)||k<0||k>=g.b.length))return false;
- const opp=g.ps[q];
+ const prior=netUndo.snapshot(g),opp=g.ps[q];
  if(duel(g)&&m.i>=0)opp.hand=[m.i];
  const ok=move(g,m.i,m.a);
  opp.hand=[];opp.bag=[];
- if(ok)g.net.moves.push({i:m.i,a:m.a});
+ if(ok){netUndo.remember(g,prior);g.net.moves.push({i:m.i,a:m.a})}
  return ok;
 }
 function transmit(i,a){
  const e={i,a:a.slice()};G.net.moves.push(e);
- const msg={t:'step',id:G.net.id,count:G.net.moves.length,e};
+ const msg={t:'step',id:G.net.id,branch:netUndo.branch(G),count:G.net.moves.length,e};
  if(!sendNet(msg))setTimeout(()=>{if(link&&G.net?.id===msg.id)linkError('棋步暂未送达，请重连同步。')},0);
 }
 function syncPeer(ctx,g,count,event){
@@ -1907,6 +1944,7 @@ function syncPeer(ctx,g,count,event){
  if(count>g.net.moves.length){
   if(ISGO)useSize(g.n);
   if(!remoteMove(g,event))return false;
+  if(event.i>=0)data.stats.skills++;
  }
  return true;
 }
@@ -1919,9 +1957,10 @@ function netReceive(ctx,m){
    sendNet({t:'no'});return;
   }
   ctx.guest=m.guest;
-  const g=old?clone(old):makeMatch(ctx,matchInfo(ctx,1)),z=g.net;
-  if(!Number.isSafeInteger(m.count)||Math.abs(m.count-z.moves.length)>1){sendNet({t:'no'});return}
-  sendNet({t:'start',v:VERSION,mode:g.mode,n:g.n||9,steady:steadyGame(g),id:z.id,roll:z.roll,round:z.round,count:z.moves.length,event:z.moves[z.moves.length-1]});
+  const sync=netUndo.reconcile(old?clone(old):makeMatch(ctx,matchInfo(ctx,1)),m);
+  if(!sync){sendNet({t:'no'});return}
+  const g=sync.g,z=g.net;
+  sendNet({t:'start',v:VERSION,...netUndo.hello(g),mode:g.mode,n:g.n||9,steady:steadyGame(g),id:z.id,roll:z.roll,round:z.round,count:z.moves.length,event:z.moves[z.moves.length-1]});
   showMatch(ctx,g);return;
  }
  if(m.t==='start'&&!ctx.host&&m.v===VERSION&&goodToken(m.id)&&[1,3,5,6].includes(m.mode)&&[9,13].includes(m.n)&&typeof m.steady==='boolean'&&Number.isSafeInteger(m.roll)&&Number.isSafeInteger(m.round)&&m.round>0){
@@ -1929,14 +1968,21 @@ function netReceive(ctx,m){
   ctx.mode=m.mode;ctx.n=m.n;ctx.steady=m.steady;
   const old=!ctx.live&&ctx.old;
   if(old&&(old.net.id!==m.id||old.mode!==m.mode||old.n!==m.n||steadyGame(old)!==m.steady))return linkError('房主已更换棋局，请新建房间。');
-  const g=old?clone(old):makeMatch(ctx,m);
-  if(!syncPeer(ctx,g,m.count,m.event))return linkError('双方进度不一致，请新建房间。');
-  if(g.net.moves.length>m.count)sendNet({t:'step',id:g.net.id,count:g.net.moves.length,e:g.net.moves[g.net.moves.length-1]});
+  const sync=netUndo.reconcile(old?clone(old):makeMatch(ctx,m),m);
+  if(!sync||!syncPeer(ctx,sync.g,sync.count,m.event))return linkError('双方进度不一致，请新建房间。');
+  const g=sync.g;
+  if(g.net.moves.length>sync.count)sendNet({t:'step',id:g.net.id,branch:netUndo.branch(g),count:g.net.moves.length,e:g.net.moves[g.net.moves.length-1]});
   showMatch(ctx,g);return;
  }
  if(!ctx.live||!G.net||m.id!==G.net.id)return;
+ if(typeof m.t==='string'&&m.t.startsWith('undo'))return netUndo.receive(m);
  if(m.t==='step'){
-  if(m.count<=G.net.moves.length)return;
+  if(m.branch!==netUndo.branch(G)||m.count<=G.net.moves.length)return;
+  // 申请和对方的新棋步交错到达时，以已落下的新棋步为准。
+  if(netUndo.active()){
+   netUndo.cancel('棋局已变化，请重新申请');
+   if(link!==ctx)return;
+  }
   const before=previousBoard(m.e?.i);
   if(m.count!==G.net.moves.length+1||!remoteMove(G,m.e))return linkError('收到不合法的棋步，已停止同步。');
   clearPick();tone(630,.12);
@@ -1954,7 +2000,7 @@ function netReceive(ctx,m){
 function startRematch(){
  if(!link?.host||!link.ready||!link.other)return;
  const info=matchInfo(link,G.net.round+1);
- if(sendNet({...info,t:'start',v:VERSION,count:0}))showMatch(link,makeMatch(link,info));
+ if(sendNet({...info,t:'start',v:VERSION,branch:'',count:0}))showMatch(link,makeMatch(link,info));
  else linkError('无法开始下一局，请重新连接。');
 }
 function agreeAgain(){
@@ -2077,6 +2123,7 @@ async function copyLong(){
 }
 
 const commands={
+ agreeUndo:()=>netUndo.approve(),
  direct:manualMenu,makeOffer:()=>directStart(true),pasteOffer:acceptInvitation,answerInvite:()=>directStart(false),copyLong,acceptReply,directAgain:()=>directStart(true,true),
  online:()=>netMenu(),host:()=>enterOnline(true,freshCode()),join:()=>enterOnline(false,$('roomInput').value.trim().toUpperCase()),copyInvite:copyRoom,reconnect:resumeRoom,again:agreeAgain,
  close:closeBox,

@@ -4,6 +4,8 @@
  const landing=!!document.querySelector('main .grid a[href="./go.html"]');
  const $=id=>document.getElementById(id);
  const pref='songyue.music.2';
+ const mobile=!!navigator.userAgentData?.mobile||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||
+  (navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse),(hover:none)').matches);
  let hub;
  try{if(window.parent!==window&&window.parent.location.origin===location.origin)hub=window.parent.songyueHub}catch{}
  // Local file frames may have opaque origins. Only exchange controls and display data.
@@ -54,7 +56,17 @@
    track.currentTime=Math.min(track.duration,Math.max(0,value));update();
   }
   function pause(){++nonce;wants=false;track.pause();update()}
+  // 只暂停本次播放。保留进度和用户的音乐偏好，回到前台由音符键继续。
+  let pagePaused=false;
+  function leavePage(){
+   if(activated||wants||!track.paused)pagePaused=true;
+   pause();
+  }
   function play(explicit=false){
+   if(mobile){
+    if(document.hidden||pagePaused&&!explicit)return;
+    if(explicit)pagePaused=false;
+   }
    if(!current||!settings.enabled||!activated||(document.hidden&&!explicit)||wants||!track.paused)return;
    if(failed&&!explicit)return;
    if(explicit&&track.error)track.load();
@@ -150,9 +162,17 @@
   track.addEventListener('playing',()=>{wants=false;failed=false;update()});
   track.addEventListener('pause',()=>{wants=false;update()});
   track.addEventListener('error',()=>{if(track.error){wants=false;failed=true;update()}});
-  // A hidden tab can keep playing. Only unload or an explicit pause stops the player.
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)play()});
+  if(mobile){
+   // 部分浏览器会在切回前台或收到系统媒体命令时自行恢复音频。
+   track.addEventListener('play',()=>{if(document.hidden||pagePaused)pause()});
+   document.addEventListener('freeze',leavePage);
+  }
+  document.addEventListener('visibilitychange',()=>{
+   if(document.hidden){if(mobile)leavePage()}
+   else if(!mobile)play();
+  });
   function setPlaying(on){
+   if(mobile&&on&&document.hidden)return;
    activated=true;settings.enabled=on;
    if(on)play(true);else pause();
    keep();update();
@@ -163,13 +183,14 @@
     try{media.setActionHandler(action,()=>setPlaying(action==='play'))}catch{}
    }
   }
-  window.addEventListener('pagehide',pause);
-  window.addEventListener('pageshow',()=>play());
+  window.addEventListener('pagehide',mobile?leavePage:pause);
+  if(!mobile)window.addEventListener('pageshow',()=>play());
   if(songs.some(s=>s.id===settings.track))switchTo(settings.track);
   const ready=restore();
   return {
    // Recover only if the browser interrupted active playback during a view change.
    checkpoint(){
+    if(mobile){leavePage();return ()=>{}}
     const active=settings.enabled&&(!track.paused||wants),token=nonce;
     return ()=>{if(active&&token===nonce&&track.paused)play()};
    },
@@ -307,7 +328,9 @@
  slider.addEventListener('input',()=>{player.volume(slider.value);player.wake()});
  document.addEventListener('click',ev=>{
   if(ev.target.closest('#musicDesk')||ev.target.closest('#homeImport'))return;
-  expand(false);player.wake();
+  expand(false);
+  if(mobile&&ev.target.closest('.grid a, .onlineQuick a, #handbook, #stopSwitch, #directPage, #home'))return;
+  player.wake();
  },true);
  document.addEventListener('keydown',ev=>{
   if(ev.target.closest?.('#musicDesk')){
@@ -374,7 +397,7 @@
   const panel=frame;
   frame.id='gamePage';frame.style.visibility='hidden';
   frame.title=caption;frame.allow='autoplay; clipboard-write';if(local)frame.name='songyue-local';
-  frame.src=page+token;
+  frame.src=page+(local?'':'?v=540')+token;
   frame.addEventListener('load',()=>{
    if(frame!==panel||cover.hidden)return;
    try{if(panel.contentWindow.songGame)return ready(panel.contentWindow)}catch{}

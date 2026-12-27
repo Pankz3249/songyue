@@ -65,3 +65,44 @@ body .minorModes{grid-template-columns:repeat(3,minmax(0,1fr))}
 #game #actions #climbNext:not([hidden]){display:inline-flex;align-items:center;justify-content:center;padding:6px 13px;background:linear-gradient(#ffe5a2,#e6b663);color:#133330;border-radius:7px;font-weight:700;min-height:36px}
 #actions:has(#climbNext:not([hidden])) .midline{display:none}
 @media(max-width:500px){#game #actions:has(#climbNext:not([hidden])){gap:6px;flex-wrap:wrap}#game #actions:has(#climbNext:not([hidden])) #status{flex:1 1 68px}}
+
+/* 手机设置框只滚动选项。标题、关闭和开局按钮留在不滚动的外框中。 */
+@media(max-width:760px),(pointer:coarse),(max-height:550px){
+ html.dialogOpen,html.dialogOpen body{overflow:hidden;overscroll-behavior:none}
+ html.inGame,html.inGame body{overscroll-behavior:none}
+ #dialog[open]{animation:none;overscroll-behavior:none;background-color:#102e2d}
+ #dialog::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}
+ #dialog[data-kind=mode][open]{
+  --panel-h:90vh;
+  --panel-h:min(92svh,calc(100svh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  overflow:hidden;max-height:var(--panel-h);background:#112f2e;
+  box-shadow:0 8px 22px #0006,inset 0 0 0 4px #0e2628,inset 0 0 0 5px #baa16645
+ }
+ #dialog[data-kind=mode] #content{
+  position:relative;display:flex;flex-direction:column;min-height:0;
+  max-height:calc(var(--panel-h) - 2px);padding:0
+ }
+ #dialog[data-kind=mode] #dialogTitle{
+  flex:none;margin:0;padding:13px 56px 11px 19px;font-size:20px;line-height:1.4;
+  border-bottom:1px solid #d5b16e40
+ }
+ #dialog[data-kind=mode] .close{top:5px;right:8px;min-height:42px;min-width:42px}
+ #dialog .setupOptions{
+  min-height:0;overflow:auto;overflow-x:hidden;overflow-anchor:none;
+  overscroll-behavior:none;touch-action:pan-y pinch-zoom;scrollbar-width:thin;
+  padding:12px 18px;scroll-padding-block:10px
+ }
+ #dialog .setupOptions h3{margin:12px 0 6px}
+ #dialog .setupOptions p,#dialog .setupOptions .summary{line-height:1.6}
+ #dialog[data-kind=mode] .dialogActions{
+  flex:none;margin:0;padding:11px 18px 15px;gap:9px;
+  border-top:1px solid #d5b16e40
+ }
+ #dialog[data-kind=mode] button:active{transform:none}
+}
+@supports not (height:100svh){#dialog[data-kind=mode][open]{--panel-h:86vh}}
+@media(max-height:460px){
+ #dialog[data-kind=mode] #dialogTitle{font-size:17px;padding-block:9px}
+ #dialog[data-kind=mode] .close{top:0}
+ #dialog[data-kind=mode] .dialogActions{padding-block:6px 9px}
+}
