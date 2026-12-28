@@ -83,14 +83,15 @@ void main(){
  info=vec4(place.z,place.w,pose.z,pose.w);nearBy=around;
  float r=scene.x;
  if(pass==2){
-  vec2 d=pt.xy*(1.94+place.w*.63)+vec2(.56,.68)*place.w;
+  vec2 d=pt.xy*(1.94+place.w*.72)+vec2(.56,.68)*place.w;
   P=vec3(place.xy+r*d,.07);
   local=vec3(d,0.);
  }else if(pass==3){
   vec3 q=pt;
+  q.xy*=1.+min(place.w,1.6)*.09;
   mat2 a=rot(pose.x),b=rot(pose.y);
   q.yz=a*q.yz;q.xz=b*q.xz;N.yz=a*N.yz;N.xz=b*N.xz;
-  float base=.46+.79*dot(pose.xy,pose.xy);
+  float base=sqrt(.2116+.7884*(1.-pow(cos(pose.x)*cos(pose.y),2.)));
   P=vec3(place.xy,0.)+r*(q+vec3(0.,0.,base+place.w));
  }
  // Orthographic projection. Height has no influence on intersection coordinates.
@@ -311,134 +312,153 @@ function renderer(canvas,side=canvas.width){
  }
  return {reset,draw,suspend}
 }
-// Free fall, damped contacts and residual rotation. Distances in stone radii.
+// 以棋子半径为单位。触盘后绕接触点左右摇摆，振幅和反弹高度分别衰减。
+const contact=100,settled=535;
 function landing(ms,seed){
- if(ms>=392)return [0,0,0];
- const t=max(0,ms*.001),flight=.192,gravity=2*1.98/(flight*flight);
- let height=0,angle=0;
- if(t<flight){
-  const f=t/flight;
-  height=.5*gravity*(flight*flight-t*t);
-  angle=.352*(1-f*f)+.075
- }else{
-  let d=t-flight,v=gravity*flight*.225;
-  for(let i=0;i<3;i++){
-   if(d<=2*v/gravity){height=v*d-.5*gravity*d*d;break}
-   d-=2*v/gravity;v*=.225
-  }
-  angle=.075*cos(54*(t-flight))*Math.exp(-18*(t-flight))*max(0,1-(t-flight)/.2)
- }
- const spin=seed*6.283+.51*t;
- return [max(0,height),angle*cos(spin),angle*sin(spin)]
+ const t=max(0,ms-contact)*.001,fall=1-min(1,max(0,ms)/contact)**2;
+ const axis=seed*2*PI+.32*t,fade=max(0,1-t/.435);
+ const rock=(.24*cos(40*t)-.25*sin(40*t))*Math.exp(-5.8*t)*fade;
+ const angle=.18*fall+rock;
+ const rebound=t<.075 ? .083*4*(t/.075)*(1-t/.075) : 0;
+ return [fall*1.38+rebound,angle*cos(axis),angle*sin(axis)]
 }
-function pack(items,board,n,falls,now){
+function poseAt(k,x,y,m,start,now){
+ const seed=((k*919+113)%197)/197;
+ const [h,ax,ay]=start===undefined?[0,0,0]:landing(now-start,seed);
+ // 指针靠近时朝它轻移。手机以入局时的持握姿态为零点。
+ const dx=m.x-m.weight*(x/600-1),dy=m.y-m.weight*(y/600-1);
+ const scale=(1+.09*(seed-.5))/max(1,Math.hypot(dx,dy));
+ const u=dx*scale,v=dy*scale;
+ const lift=m.lift*(.9+.18*seed),drift=.96+.08*seed;
+ let rx=ax-.13*v+m.tip*cos(seed*2*PI),ry=ay-.13*u+m.tip*sin(seed*2*PI);
+ const tilt=max(1,Math.hypot(rx,ry)/.69);
+ rx/=tilt;ry/=tilt;
+ const slideX=.155*u+drift*m.sx+.44*ay;
+ const slideY=.155*v+drift*m.sy+.44*ax-.25*h-.19*lift;
+ // 即使落子与大幅晃动重叠，棋心也不越过相邻交叉点的中线。
+ const bound=max(1,Math.hypot(slideX,slideY)/.98);
+ return {seed,z:h+lift,rx,ry,dx:slideX/bound,dy:slideY/bound}
+}
+function pack(items,board,n){
  const data=new Float32Array(items.length*12);
  let j=0;
  const reflect=k=>board[k]===1||board[k]===2?board[k]:0;
- for(const {k,x,y,p,a} of items){
-  const u=k%n,seed=((k*919+113)%197)/197;
-  const started=falls.get(k);
-  const [z,rx,ry]=started==null||a<.99?[0,0,0]:landing(now-started,seed);
-  data.set([x,y,p,z,rx,ry,a,seed,u?reflect(k-1):0,u<n-1?reflect(k+1):0,reflect(k-n),reflect(k+n)],j);
+ for(const {k,x,y,p,a,pose} of items){
+  const u=k%n,seed=pose?.seed??((k*919+113)%197)/197;
+  data.set([x,y,p,pose?.z||0,pose?.rx||0,pose?.ry||0,a,seed,
+   u?reflect(k-1):0,u<n-1?reflect(k+1):0,reflect(k-n),reflect(k+n)],j);
   j+=12
  }
  return data
 }
-// Both games send only visible stones to this layer. No animation writes to game state.
-function mount(board,layer,repaint,enabled){
- if(!layer)return null;
- let driver,failed=false,live=false,dim=0,n=0,step=1,job=0,key='',items=[];
- let owner=null,last=null,previous=[],state=[],lx=0,ly=0,tx=0,ty=0,stamp=0;
- const falls=new Map(),reduce=root.matchMedia?.('(prefers-reduced-motion: reduce)');
- const motion=()=>!reduce?.matches&&!document.hidden&&!root.songyueBoss?.hidden&&enabled();
+// Canvas 降级时，投影缩短的方向与三维镜片的倾角一致。保留原棋子纹理。
+function flat(ctx,x,y,r,pose){
+ const {z,rx,ry}=pose;
+ ctx.save();
+ if(z>.025){
+  ctx.fillStyle='rgba(64,28,4,'+(.31/(1+z))+')';
+  ctx.beginPath();ctx.ellipse(x+r*(.19+.48*z),y+r*(.23+.58*z),r*.94,r*.89,0,0,PI*2);ctx.fill()
+ }
+ const angle=Math.atan2(rx,ry),scale=1+min(z,1.6)*.09;
+ ctx.translate(x,y);ctx.rotate(angle);
+ ctx.scale(scale*sqrt(1-.79*sin(Math.hypot(rx,ry))**2),scale);
+ ctx.rotate(-angle);ctx.translate(-x,-y)
+}
+// 只观察已经提交的棋谱。预览、AI 试算、重绘、读档和悔棋均不触发碰撞。
+function mount(board,layer,repaint,enabled,getAudio,notify){
+ const reduce=root.matchMedia('(prefers-reduced-motion: reduce)');
+ const falls=new Map(),sound=root.createStoneSound?.(getAudio);
+ let driver=null,failed=!layer,live=false,dim=0,n=0,step=1,job=0,key='',items=[];
+ let owner=null,last=null,count=0,state=[],now=0,frame,dirty=true;
+ const visible=()=>!document.hidden&&!root.songyueBoss?.hidden;
+ const motion=()=>visible()&&!reduce.matches&&enabled();
+ const input=root.createStoneMotion?.(board,()=>{dirty=true;schedule()},notify)
+  ||{enable(){},frame:()=>({x:0,y:0,weight:0,sx:0,sy:0,lift:0,tip:0})};
+ function schedule(){
+  if(!job&&owner&&visible())job=requestAnimationFrame(()=>{job=0;if(owner&&visible())repaint()})
+ }
  function show(on){
   if(live===on)return;
   live=on;layer.hidden=!on;
-  board.classList.toggle('hasModel',on);
+  board.classList.toggle('hasModel',on)
  }
  function stop(){
   if(job)cancelAnimationFrame(job);
-  job=0;falls.clear();key='';stamp=0;lx=ly=tx=ty=0
+  job=0;falls.clear();key='';dirty=true;
+  input.enable(false);sound?.stop()
  }
  function disable(error){
-  const visible=live;show(false);stop();failed=true;driver=null;dim=0;
+  const wasLive=live;show(false);failed=true;driver=null;dim=0;
   if(error)console.warn('3D 棋盘无法启用，使用高清平面绘制',error.message);
-  if(visible)requestAnimationFrame(()=>{if(!live)repaint()})
+  if(wasLive)schedule()
  }
- layer.addEventListener('webglcontextlost',event=>{event.preventDefault();disable()});
- layer.addEventListener('webglcontextrestored',()=>{failed=false;repaint()});
- function schedule(){if(!job&&live)job=requestAnimationFrame(()=>{job=0;if(live)render(performance.now())})}
- function render(now){
-  if(!motion()){falls.clear();lx=tx=ly=ty=0}
-  const mix=1-Math.exp(-min(80,max(1,now-(stamp||now-16)))/77);
-  stamp=now;
-  lx+=(tx-lx)*mix;ly+=(ty-ly)*mix;
-  if(abs(tx-lx)+abs(ty-ly)<.008){lx=tx;ly=ty}
-  for(const [k,t] of falls)if(now-t>=392)falls.delete(k);
-  try{driver.draw(step,pack(items,state,n,falls,now),lx,ly)}
-  catch(error){disable(error);return}
-  if(falls.size||tx!==lx||ty!==ly)schedule()
- }
- function aim(e){
-  if(!live||!motion())return;
-  if(e.type==='pointerleave'||e.type==='pointercancel'||e.type==='pointerup'&&e.pointerType!=='mouse')tx=ty=0;
-  else{
-   const rect=board.getBoundingClientRect();
-   if(!rect.width||!rect.height)return;
-   tx=min(1,max(-1,2*(e.clientX-rect.left)/rect.width-1));
-   ty=min(1,max(-1,2*(e.clientY-rect.top)/rect.height-1))
-  }
-  schedule()
- }
- for(const event of ['pointermove','pointerdown','pointerup','pointerleave','pointercancel'])board.addEventListener(event,aim,{passive:true});
- function settle(){
-  if(!live)return;
-  stop();if(!document.hidden)render(performance.now())
- }
- document.addEventListener('visibilitychange',settle);
- root.songyueBoss?.subscribe(covered=>{if(!covered)settle();else stop()});
+ layer?.addEventListener('webglcontextlost',event=>{event.preventDefault();disable()});
+ layer?.addEventListener('webglcontextrestored',()=>{failed=false;schedule()});
  function align(){
-  const pad=getComputedStyle(board.parentElement);
-  const style=layer.style;
+  const pad=getComputedStyle(board.parentElement),style=layer.style;
   style.left=pad.paddingLeft;style.top=pad.paddingTop;
   style.width='calc(100% - '+pad.paddingLeft+' - '+pad.paddingRight+')';
   style.height='calc(100% - '+pad.paddingTop+' - '+pad.paddingBottom+')'
  }
  root.addEventListener('resize',()=>{if(live)align()},{passive:true});
+ function settle(){stop();schedule()}
+ document.addEventListener('visibilitychange',settle);
+ root.addEventListener('pagehide',stop);
+ root.addEventListener('pageshow',()=>{if(owner)schedule()});
+ document.addEventListener('songyue-effects',settle);
+ reduce.addEventListener?.('change',settle);
+ root.songyueBoss?.subscribe(settle);
+ function observe(game,animate){
+  const log=game.log[0],next=game.b;
+  if(owner!==game){
+   stop();owner=game
+  }else if(log===last&&count===game.log.length)return;
+  else if(log&&game.log.length===count+1&&visible()){
+   const placed=[...new Set(game.last)].filter(k=>
+    (next[k]===1||next[k]===2)&&next[k]!==state[k]);
+   placed.forEach((k,i)=>{
+    const delay=i*55;
+    if(animate)falls.set(k,now+delay);
+    sound?.strike(next[k],(animate?contact:0)+delay,k,placed.length)
+   });
+  }else{falls.clear();sound?.stop()}
+  state=next.slice();last=log;count=game.log.length;dirty=true
+ }
  return {
-  begin(ink,size,spacing){
+  begin(ink,size,spacing,game){
+   now=performance.now();
+   const animate=motion();
+   observe(game,animate);input.enable(animate);
+   if(!animate)falls.clear();
+   for(const [k,t] of falls)if(now-t>=settled||!state[k])falls.delete(k);
+   frame=input.frame(now);
+   if(falls.size||frame.moving)schedule();
    if(failed)return false;
    try{
     if(!driver)driver=renderer(layer,ink.width);
     if(dim!==ink.width||n!==size||!live){
-     stop();align();driver.reset(ink);n=size;dim=ink.width;step=spacing;show(true)
+     align();driver.reset(ink);n=size;dim=ink.width;step=spacing;show(true);dirty=true
     }
     items=[];return true
    }catch(error){disable(error);return false}
   },
-  add(k,x,y,p,a){items.push({k,x,y,p,a})},
-  finish(game){
-   if(!live)return;
-   const now=performance.now(),log=game.log[0],next=game.b;
-   if(owner!==game){stop();previous=[]}
-   else if(log!==last){
-    falls.clear();
-    if(log&&motion()){
-     let wait=0;
-     for(const k of game.last){
-      if((next[k]===1||next[k]===2)&&next[k]!==previous[k]&&!falls.has(k)){
-       falls.set(k,now+wait);wait=min(90,wait+36)
-      }
-     }
-    }
-   }
-   const nextKey=items.map(v=>v.k+'-'+v.p+'-'+v.a).join('|');
-   const changed=nextKey!==key||log!==last||owner!==game;
-   previous=next.slice();owner=game;last=log;key=nextKey;state=previous;
-   if(changed||falls.size||!stamp)render(now)
+  pose(k,x,y,p,a){
+   if(a<.99||state[k]!==p||!(frame.x||frame.y||frame.weight||frame.lift||frame.tip||frame.sx||frame.sy||falls.has(k)))return null;
+   return poseAt(k,x,y,frame,falls.get(k),now)
   },
+  flat,
+  add(k,x,y,p,a,pose){items.push({k,x,y,p,a,pose})},
+  finish(){
+   if(!live)return;
+   const nextKey=falls.size||frame.moving?null:items.map(v=>v.k+'-'+v.p+'-'+v.a).join('|');
+   if(!dirty&&nextKey===key&&!falls.size&&!frame.moving)return;
+   key=nextKey;dirty=!!(falls.size||frame.moving);
+   try{driver.draw(step,pack(items,state,n),frame.x,frame.y)}
+   catch(error){disable(error)}
+  },
+  silence(){sound?.stop()},
   release(){
-   stop();show(false);dim=n=0;owner=last=null;state=previous=[];items=[];
+   stop();show(false);dim=n=0;owner=last=null;count=0;state=[];items=[];
    if(driver)driver.suspend()
   }
  }

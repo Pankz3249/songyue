@@ -1170,7 +1170,7 @@ const center=k=>[offset+col(k)*space,offset+row(k)*space];
 // All game coordinates remain in the original 1200-unit space.
 // Allocate the physical buffers only when a match is actually visible.
 let backing=null, surfaceSize=0, surfaceGrid=0;
-const table=window.SongStoneTable?.mount(canvas,$('stoneStage'),paint,activeFX);
+const table=window.SongStoneTable?.mount(canvas,$('stoneStage'),paint,activeFX,effectAudio,toast);
 let useMesh=false;
 const pieceSprites=[],shell=$('goShell');
 shell?.addEventListener('load',()=>{
@@ -1207,8 +1207,8 @@ window.addEventListener('resize',()=>{
   sizeBoard();if(old!==surfaceSize){clearPreview();paint()}
  });
 },{passive:true});
-function stoneBase(x,y,r,p,k){
- if(useMesh){table.add(k,x,y,p,ctx.globalAlpha);return}
+function stoneBase(x,y,r,p,k,pose){
+ if(useMesh){table.add(k,x,y,p,ctx.globalAlpha,pose);return}
  // One atlas, four grain directions. The 1.4-radius margin includes the contact shadow.
  if(shell?.naturalWidth>0&&shell.naturalHeight===shell.naturalWidth/2){
   const variant=((k*173+Math.floor(k/N)*29)^(k>>>2))&3,slot=3+(p-1)*4+variant;
@@ -1264,8 +1264,12 @@ function wood(){
   c.translate(12,12);c.scale(.59,.59);c.translate(-12,-12);c.lineWidth=4;c.strokeStyle='#794015c9';c.beginPath();c.moveTo(12,76);c.lineTo(26,76);c.lineTo(26,27);c.lineTo(46,27);c.lineTo(46,45);c.lineTo(36,45);c.lineTo(36,36);c.lineTo(76,36);c.lineTo(76,12);c.stroke();c.restore();
  }
 }
+function pieceCenter(k){
+ const [x,y]=center(k),pose=table?.pose(k,x,y,G.b[k],1);
+ return pose?[x+pose.dx*space*.435,y+pose.dy*space*.435]:[x,y];
+}
 function drawStone(k,p){
- const [x,y]=center(k),r=33;
+ let [x,y]=center(k);const r=33;
  if(p===3){
   ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);
   const royal=G.bossBlocks?.includes(k),ink=royal?'#ffe59b':'#c2e3de';
@@ -1273,7 +1277,13 @@ function drawStone(k,p){
   if(royal){ctx.strokeStyle=ink;ctx.lineWidth=2.5;ctx.strokeRect(-16,-16,32,32)}
   path(ctx,-10,0,10,0,ink,4);path(ctx,0,-10,0,10,ink,4);ctx.restore();return;
  }
- stoneBase(x,y,r,p,k);
+ const pose=table?.pose(k,x,y,p,ctx.globalAlpha);
+ if(pose){
+  x+=pose.dx*r;y+=pose.dy*r;
+  if(!useMesh)table.flat(ctx,x,y,r,pose);
+ }
+ stoneBase(x,y,r,p,k,pose);
+ if(pose&&!useMesh)ctx.restore();
  if(G.shield[k]){
   const ring=radius=>{circle(ctx,x,y,radius,'#115259',6);circle(ctx,x,y,radius,'#78fce7',3)};
   ring(r+2);
@@ -1285,10 +1295,10 @@ function paint(){
  if(view!=='game')return;
  if(!ctx||surfaceGrid!==N)sizeBoard();
  ctx.clearRect(0,0,boardSize,boardSize);
- useMesh=table?.begin(backing,N,space)||false;
+ useMesh=table?.begin(backing,N,space,G)||false;
  if(!useMesh)ctx.drawImage(backing,0,0,boardSize,boardSize);
  paintMarks();
- if(useMesh)table.finish(G)
+ if(useMesh)table.finish()
 }
 function paintMarks(){
  for(let k=0;k<225;k++)if(G.b[k]){
@@ -1299,7 +1309,7 @@ function paintMarks(){
   ctx.fillStyle='#502385';ctx.textAlign='center';ctx.font='bold 28px serif';ctx.fillText('影',x,y+10);ctx.restore();
  }
  if(G.mark){
-  const [x,y]=center(G.mark.k);
+  const [x,y]=pieceCenter(G.mark.k);
   circle(ctx,x,y,37,'#ffdf75',6);circle(ctx,x,y,30,'#d43b24',4);
  }
  if(Number.isInteger(G.sand)){
@@ -1307,15 +1317,15 @@ function paintMarks(){
   path(ctx,x-12,y-12,x+12,y+12,'#ffd17d',5);path(ctx,x+12,y-12,x-12,y+12,'#ffd17d',5);
  }
  if(G.win.length){
-  path(ctx,...center(G.win[0]),...center(G.win[4]),'#c54128',7);
-  for(let k of G.win)circle(ctx,...center(k),35,'#d34a2e',5);
+  path(ctx,...pieceCenter(G.win[0]),...pieceCenter(G.win[4]),'#c54128',7);
+  for(let k of G.win)circle(ctx,...pieceCenter(k),35,'#d34a2e',5);
  }
  if(G.winner!==null||waiting(G)||botTurn())return;
  const aiming=effectOf(G,sel);
  if(aiming!==-1){
   for(let k of POINTS)if(G.b[k]&&validTarget(G,aiming,k,targets)&&aiming!==6){
    const radius=G.shield[k]?16:36;
-   circle(ctx,...center(k),radius,'#ae4c15',5);circle(ctx,...center(k),radius,'#ffdf6b',3);
+   circle(ctx,...pieceCenter(k),radius,'#ae4c15',5);circle(ctx,...pieceCenter(k),radius,'#ffdf6b',3);
   }
   if(targets.length){
    const k=targets[0];
@@ -1580,10 +1590,16 @@ function soundView(){
  const label=data.sound?'关闭音效':'开启音效';
  $('sound').title=label;$('sound').setAttribute('aria-label',label);$('sound').innerHTML=icon(data.sound?'sound':'mute');
 }
+function placedStone(){return G.last.some(k=>G.b[k]===1||G.b[k]===2)}
+function effectAudio(){
+ if(!data.sound||window.songyueBoss?.hidden||document.hidden)return null;
+ audio=audio||new (window.AudioContext||window.webkitAudioContext)();
+ if(audio.state==='suspended'||audio.state==='interrupted')audio.resume().catch(()=>{});
+ return audio;
+}
 function tone(n,len=.16,delay=0,kind='sine'){
- if(!data.sound||window.songyueBoss?.hidden)return;
  try{
-  audio=audio||new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();
+  if(!effectAudio())return;
   const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime+delay;
   o.type=kind;o.frequency.setValueAtTime(n,t);o.frequency.exponentialRampToValueAtTime(n*.93,t+len);
   v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(.075,t+.007);v.gain.exponentialRampToValueAtTime(.0001,t+len);
@@ -1708,11 +1724,11 @@ function execute(i,points){
  clearPick();if(G.turn!==p)maskHand();
  if(i===-2){hideCast();tone(420);toast(human?'破招成功，可继续行动':'电脑已破招，移除 '+points.map(pos).join('、'))}
  else if(i>=0){
-  data.stats.skills++;tone(285+i*21,.23);tone(570+i*21,.28,.09);
+  data.stats.skills++;
+  if(!placedStone()){tone(285+i*21,.23);tone(570+i*21,.28,.09)}
   if(G.effects.length&&!activeFX())showLastPoint(true);
   castNotice(p,i);
  }else{
-  tone(p===1?490:635,.095,0,'triangle');tone(940,.049,.004);
   if(p===2&&vsAI(G))showLastPoint();
  }
  const notice=G.log[0].relics||'';
@@ -1905,7 +1921,7 @@ function showSetup(){
   const list=data.meta.nextRun;
   body='<p>共三层，每层 9–11 关、3–5 条路线。每战恢复全部招式，打赢天元棋圣即可登顶。三层首领分别封锁 4、6、8 处，每 10 回合更换。</p>'+
    '<div class="summary">新旅程 · '+data.meta.max+' 条命 · '+(list.includes('purse')?92:12)+' 铜钱 · 起手 '+(list.includes('manual')?6:4)+' 招<br>'+
-   (list.length?'下次出发自动使用 · '+supplyNames(list)+(exists?'<br>继续旧旅程不会消耗。':''):'战斗赚经验，可到局外商店购买下次爬塔的道具。')+'</div>';
+   (list.length?'下次出发自动使用 · '+supplyNames(list)+(exists?'<br>继续旧旅程不会消耗。':''):'战斗赚经验，可到局外商店购买一次性道具。')+'</div>';
  }
  if([2,4,8].includes(m))body+='<h3>人机难度</h3><div id="levels">'+LEVELS.map((n,j)=>'<button data-level="'+j+'" class="'+(difficulty===j?'picked':'')+'">'+n+'</button>').join('')+'</div>';
  if(supportsPool(m))body+='<h3>新局技能池</h3><div id="pools"><button data-pool="1" class="'+(limited?'picked':'')+'">双方各随机 5 招</button><button data-pool="0" class="'+(!limited?'picked':'')+'">全部招式</button></div><p>本模式不补牌。持续抽牌请选「'+(m===4?'技能人机':'技能竞技')+'」。</p>';
@@ -2078,15 +2094,15 @@ function showHelp(){
  const intro='<p>黑方先手。横、竖或斜线连成至少五子获胜，无禁手。棋盘填满无人获胜即为平局。</p>';
  const section=(h,p)=>'<h3>'+h+'</h3><p>'+p+'</p>';
  const dark=section('技能竞技 · 技能人机','各自随机抽 5 张牌，首手前可换一批。满 8 能量时，连续普通落子 4 手额外抽 1 张，此后每 2 手再抽 1 张。施法后重新计数。额外补牌与常规抽牌独立。免死金牌可反复使用，力拔山兮未命中时留牌，其他牌用完弃掉。每行动 5 次补 1 张。双方起手各有一张强牌，自己的第 4 次行动起才能使用。双方手牌保密，已出过的招式可在战报中查看。同屏时请在换人后再查看手牌。');
- const climb=section('奇妙爬塔','三层地图，每层 9–11 关，3–5 条路线。顺着连线前进，击败第三层首领登顶。藏宝阁三选一，茶馆二选一。每次刷新宝物花 8 铜钱，持有如意算盘时每处首次刷新免费。临时借牌仅本战有效，基础牌已齐时不再补发。通常起手 4 招，可换一批。局外商店的「下次爬塔」道具只在下一趟新旅程生效，继续旧档不消耗，同一趟重试和换层保留效果。在行囊里可查看本次道具。玩家的一般招式每战限用一次，临时借来的招式只在当局有效。再来一遍遇到已持有招式时改抽一张基础牌。对手技能随机生成并公开，同关重试不换招。怪物施法后保留技能，全部招式共享 3 回合冷却。同一招在精英怪手中冷却 4 回合，首领冷却 5 回合，两种冷却同时计时。普通怪随机封 2 点，精英随机封 5 点。三层首领分别封锁 4、6、8 个空位，标为金边菱形。每过 10 个完整回合，首领封锁换位，不影响技能封锁。免死金牌会保留。满能连续普通落子 4 手借 1 张牌，此后每 2 手再借 1 张，施法重置。')+
+ const climb=section('奇妙爬塔','三层地图，每层 9–11 关，3–5 条路线。顺着连线前进，击败第三层首领登顶。藏宝阁三选一，茶馆二选一。每次刷新宝物花 8 铜钱，持有如意算盘时每处首次刷新免费。临时借牌仅本战有效，基础牌已齐时不再补发。通常起手 4 招，可换一批。局外商店的「一次性道具」只在下一趟新旅程生效，继续旧档不消耗，同一趟重试和换层保留效果。在行囊里可查看本次道具。玩家的一般招式每战限用一次，临时借来的招式只在当局有效。再来一遍遇到已持有招式时改抽一张基础牌。对手技能随机生成并公开，同关重试不换招。怪物施法后保留技能，全部招式共享 3 回合冷却。同一招在精英怪手中冷却 4 回合，首领冷却 5 回合，两种冷却同时计时。普通怪随机封 2 点，精英随机封 5 点。三层首领分别封锁 4、6、8 个空位，标为金边菱形。每过 10 个完整回合，首领封锁换位，不影响技能封锁。免死金牌会保留。满能连续普通落子 4 手借 1 张牌，此后每 2 手再借 1 张，施法重置。')+
  '<p>观众救场 · 每行动 12 次，回复 2 点能量，从「策反大师」「影分身」「拆东补西」中随机借一招。若三招都在手里，就只回能量。</p><p>输棋通常扣一条命，平局不扣命。护心灯每层可免去一次扣命，最后一条命优先用护心灯，再用涅槃羽。原地再战时，初始能量每次增加 1 点，最多加 2 点，总能量上限 8。每战能悔棋一次，持回梦枕可悔两次。每战根据胜负、施法和棋局表现发经验，直接计入局外商店。主动认输不计。</p>'+
- '<p>登顶后每 5 枚剩余铜钱折合 1 点局外经验。岔路处可选择去向。宝箱和商店随机给出三招，可选一招或跳过。铜钱只供本次登塔使用。局外商店可用经验解锁新招、增加初始生命，或购买下次爬塔的道具。累计每 100 经验升一级。</p>';
+ '<p>登顶后每 5 枚剩余铜钱折合 1 点局外经验。岔路处可选择去向。宝箱和商店随机给出三招，可选一招或跳过。铜钱只供本次登塔使用。局外商店可用经验解锁新招、增加初始生命，或购买一次性道具。累计每 100 经验升一级。</p>';
  const old=['','两人同屏对弈，轮流落子。','你执黑先手，可选择电脑难度。输棋后可在结算框或棋盘下悔棋，撤回最后一轮。','两人同屏轮流行动，免死金牌会留在手中，其他招式限用一次。','你执黑先手，双方免死金牌会留在手中，其他招式限用一次。','','无限能量，不含高利贷和现学现卖。免死金牌可反复用，其他技能施法后再行动 3 次可重用。'];
  const catalog=loot.catalogue(relicView);
  const details=game?(tower(G)?climb+catalog:duel(G)?dark:section(MODES[m][0],old[m]+(supportsPool(m)?(G.limited?'双方各随机获得 5 招，不补牌。':'双方均可使用全部招式。'):''))):dark+climb+catalog;
  const index=g=>{const ids=bookIds(g);return '<details><summary>'+MODES[g.mode][0]+' · 技能图鉴 · '+ids.length+' 招</summary><div class="stack">'+ids.map(i=>skillRow(i,g,true)).join('')+'</div></details>'};
- openBox('help','玩法说明 <small class="release">v5.7</small>',intro+details+(!game||!plain(G)?section('落子与施法','双方各行动一手为一个回合。技能竞技和技能人机每方每局可对策反大师破招一次。需支付 3 能量并选择 2 枚己方实子移除，不能透支，禁言时也能用。力拔山兮命中直接获胜。破招和高利贷都不结束本手。影分身两枚虚影先占位，下一次轮到施法者时成真。可在成真前抢先取胜、拆掉相连的实子，或用天降正义清除虚影。连落多子只算一手。现学现卖会立即施放对手最近用的招式，按该招选点，只支付现学现卖的费用，不额外落子。对手未施法时改用飞沙走石。点击技能，按提示在棋盘选点，再点技能或按 Esc 取消。红金圈是策反标记，下一次轮到施法方时生效，可移走或保护解除。金色叉号是飞沙走石的临时封锁。青色单圈代表普通保护，双圈代表免死金牌，均可抵挡天降正义。你中有我在所有模式下都不能直接换出己方五连或长连。此路不通先落一子，再封锁另一处空位。选技能时黄色圈提示可选目标。方形路障不可落子。乾坤大挪移可移动双方棋子，包括保护棋，异色可交换，同色不可交换。高利贷借能后仍可落子或施放技能。若同时连五，施法方获胜。')+(m===6?'':'<p>闪电数字为能量消耗。通常初始 3 点。黑白各行动一次后，双方同时恢复 1 点，最多 8 点。跳过和追加手不额外回能。招财锭在普通落子后单独结算。禁言时只能普通落子。</p>')+(game?index(G):index({mode:5})+index({mode:7})):'')+
- section('好友联机','房主建房，把邀请链接或 7 位房间码发给好友。对局中点「申请悔棋」，经对方同意后退回你上次行动前，之后的应手也会撤回。拒绝、关闭或超时都保留原局面。两人同意再战后自动换先手。返回大厅会断开连接，先由房主重连房间，好友再用原设备重连。')+section('进度与操作','点顶部「返回大厅」保存离开。大厅列出未完成的进度，可直接继续或重新开始。六种玩法各有一个存档。手机先点交叉点预览，再点同一点确认。点别处改选，按「取消预览」清除。多步技能逐点确认。鼠标单击落子，也可用方向键移动，回车落子。经典人机落败时可以在结算面板悔棋，撤销本次负场。换设备可用「存档与同步」迁移进度。')+'<hr><small>技能五子棋 · 不讲武德　松月棋社</small>');
+ openBox('help','玩法说明 <small class="release">v6.4</small>',intro+details+(!game||!plain(G)?section('落子与施法','双方各行动一手为一个回合。技能竞技和技能人机每方每局可对策反大师破招一次。需支付 3 能量并选择 2 枚己方实子移除，不能透支，禁言时也能用。力拔山兮命中直接获胜。破招和高利贷都不结束本手。影分身两枚虚影先占位，下一次轮到施法者时成真。可在成真前抢先取胜、拆掉相连的实子，或用天降正义清除虚影。连落多子只算一手。现学现卖会立即施放对手最近用的招式，按该招选点，只支付现学现卖的费用，不额外落子。对手未施法时改用飞沙走石。点击技能，按提示在棋盘选点，再点技能或按 Esc 取消。红金圈是策反标记，下一次轮到施法方时生效，可移走或保护解除。金色叉号是飞沙走石的临时封锁。青色单圈代表普通保护，双圈代表免死金牌，均可抵挡天降正义。你中有我在所有模式下都不能直接换出己方五连或长连。此路不通先落一子，再封锁另一处空位。选技能时黄色圈提示可选目标。方形路障不可落子。乾坤大挪移可移动双方棋子，包括保护棋，异色可交换，同色不可交换。高利贷借能后仍可落子或施放技能。若同时连五，施法方获胜。')+(m===6?'':'<p>闪电数字为能量消耗。通常初始 3 点。黑白各行动一次后，双方同时恢复 1 点，最多 8 点。跳过和追加手不额外回能。招财锭在普通落子后单独结算。禁言时只能普通落子。</p>')+(game?index(G):index({mode:5})+index({mode:7})):'')+
+ section('好友联机','房主建房，把邀请链接或 7 位房间码发给好友。对局中点「申请悔棋」，经对方同意后退回你上次行动前，之后的应手也会撤回。拒绝、关闭或超时都保留原局面。两人同意再战后自动换先手。返回大厅会断开连接，先由房主重连房间，好友再用原设备重连。')+section('棋子动效','开启特效后，移动鼠标或轻轻倾斜手机，棋子会跟着动。手机如显示「开启体感」，请点按并允许访问运动与方向。晃动只改变显示，实际落点不变。系统的减少动态效果会停用此功能。')+section('进度与操作','点顶部「返回大厅」保存离开。大厅列出未完成的进度，可直接继续或重新开始。六种玩法各有一个存档。手机先点交叉点预览，再点同一点确认。点别处改选，按「取消预览」清除。多步技能逐点确认。鼠标单击落子，也可用方向键移动，回车落子。经典人机落败时可以在结算面板悔棋，撤销本次负场。换设备可用「存档与同步」迁移进度。')+'<hr><small>技能五子棋 · 不讲武德　松月棋社</small>');
 }
 function showEnemy(){
  if(tower(G)&&G.run.foe)return foeInfo(G.run.foe,G.run.enemy,true);
@@ -2332,7 +2348,7 @@ function netReceive(ctx,m){
   }
   const before=previousBoard(m.e?.i);
   if(m.count!==G.net.moves.length+1||!remoteMove(G,m.e))return linkError('收到不合法的棋步，已停止同步。');
-  clearPick();tone(630,.12);
+  clearPick();if(!placedStone())tone(630,.12);
   if(m.e.i===-2){hideCast();toast('好友已破招，移除 '+m.e.a.map(pos).join('、'))}
   if(m.e.i>=0){data.stats.skills++;castNotice(3-G.net.my,m.e.i)}
   if(G.effects.length&&!activeFX())showLastPoint(true);
@@ -2691,7 +2707,7 @@ $('shop').onclick=showShop;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hidePrivate()});
 window.addEventListener('blur',hidePrivate);
 window.addEventListener('pagehide',hidePrivate);
-$('sound').onclick=()=>{data.sound=!data.sound;soundView();tone(528);save()};
+$('sound').onclick=()=>{data.sound=!data.sound;if(!data.sound)table?.silence();soundView();tone(528);save()};
 $('statsBtn').onclick=showStats;$('help').onclick=showHelp;
 $('undo').onclick=undo;$('restart').onclick=restart;$('cancel').onclick=cancelPick;
 $('reroll').onclick=()=>{if(reroll(G)){clearPick();render();save();reveal()}};
@@ -2699,7 +2715,7 @@ $('resultBtn').onclick=results;
 $('logBtn').onclick=()=>openBox('log','本局战报','<p>'+titleOf(G)+' · 共 '+handsPlayed(G)+' 手</p><div class="stack" style="margin-top:12px">'+entries()+'</div>');
 $('items').onclick=()=>{if(tower(G))showBag()};
 window.songGame={
- detach(){window.inkFX?.stop(true);clearTimeout(timer);cancelAI(true);stopLink()},
+ detach(){table?.release();window.inkFX?.stop(true);clearTimeout(timer);cancelAI(true);stopLink()},
  safe:()=>view==='hall'&&!dlg.open,
  refresh(){
   if(view!=='hall'||dlg.open)return;

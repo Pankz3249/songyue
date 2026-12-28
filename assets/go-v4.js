@@ -946,7 +946,7 @@ const center=k=>[offset+col(k)*space,offset+row(k)*space];
 // All game coordinates remain in the original 1200-unit space.
 // Allocate the physical buffers only when a match is actually visible.
 let backing=null, surfaceSize=0, surfaceGrid=0;
-const table=window.SongStoneTable?.mount(canvas,$('stoneStage'),paint,activeFX);
+const table=window.SongStoneTable?.mount(canvas,$('stoneStage'),paint,activeFX,effectAudio,toast);
 let useMesh=false;
 const pieceSprites=[],shell=$('goShell');
 shell?.addEventListener('load',()=>{
@@ -983,8 +983,8 @@ window.addEventListener('resize',()=>{
   sizeBoard();if(old!==surfaceSize){clearPreview();paint()}
  });
 },{passive:true});
-function stoneBase(x,y,r,p,k){
- if(useMesh){table.add(k,x,y,p,ctx.globalAlpha);return}
+function stoneBase(x,y,r,p,k,pose){
+ if(useMesh){table.add(k,x,y,p,ctx.globalAlpha,pose);return}
  // One atlas, four grain directions. The 1.4-radius margin includes the contact shadow.
  if(shell?.naturalWidth>0&&shell.naturalHeight===shell.naturalWidth/2){
   const variant=((k*173+Math.floor(k/N)*29)^(k>>>2))&3,slot=3+(p-1)*4+variant;
@@ -1041,9 +1041,19 @@ function wood(){
   c.translate(12,12);c.scale(.59,.59);c.translate(-12,-12);c.lineWidth=4;c.strokeStyle='#794015c9';c.beginPath();c.moveTo(12,76);c.lineTo(26,76);c.lineTo(26,27);c.lineTo(46,27);c.lineTo(46,45);c.lineTo(36,45);c.lineTo(36,36);c.lineTo(76,36);c.lineTo(76,12);c.stroke();c.restore();
  }
 }
+function pieceCenter(k){
+ const [x,y]=center(k),pose=table?.pose(k,x,y,G.b[k],1);
+ return pose?[x+pose.dx*space*.435,y+pose.dy*space*.435]:[x,y];
+}
 function drawStone(k,p){
- const [x,y]=center(k),r=space*.435;
- stoneBase(x,y,r,p,k);
+ let [x,y]=center(k);const r=space*.435;
+ const pose=table?.pose(k,x,y,p,ctx.globalAlpha);
+ if(pose){
+  x+=pose.dx*r;y+=pose.dy*r;
+  if(!useMesh)table.flat(ctx,x,y,r,pose);
+ }
+ stoneBase(x,y,r,p,k,pose);
+ if(pose&&!useMesh)ctx.restore();
  if(G.last.includes(k))circle(ctx,x,y,r*.22,p===1?'#ffd085':'#c04124');
 }
 let inspect=-1,hintMap=null;
@@ -1051,10 +1061,10 @@ function paint(){
  if(view!=='game')return;
  if(!ctx||surfaceGrid!==N)sizeBoard();
  ctx.clearRect(0,0,boardSize,boardSize);
- useMesh=table?.begin(backing,N,space)||false;
+ useMesh=table?.begin(backing,N,space,G)||false;
  if(!useMesh)ctx.drawImage(backing,0,0,boardSize,boardSize);
  paintMarks();
- if(useMesh)table.finish(G)
+ if(useMesh)table.finish()
 }
 function paintMarks(){
  const r=space*.43,partial=sel>=0&&targets.length?playThrough(G,sel,targets):null;
@@ -1065,7 +1075,7 @@ function paintMarks(){
   if(!marked.has(k)){
    const c=chain(b,k);
    for(const j of c.stones)marked.add(j);
-   if(isAtari(c))for(const j of c.stones)circle(ctx,...center(j),r*.77,'#f05a31',Math.max(4,space*.05));
+   if(isAtari(c))for(const j of c.stones)circle(ctx,...pieceCenter(j),r*.77,'#f05a31',Math.max(4,space*.05));
   }
  }
  if(G.winner===null)for(const k of sealedFor(G,3-G.turn)){
@@ -1077,7 +1087,7 @@ function paintMarks(){
  if(G.winner!==null)return;
  if(sel<0&&inspect>=0&&b[inspect]){
   const a=chain(b,inspect);
-  for(const k of a.stones)circle(ctx,...center(k),r+1,'#146861',5);
+  for(const k of a.stones)circle(ctx,...pieceCenter(k),r+1,'#146861',5);
   for(const k of a.libs){circle(ctx,...center(k),r*.38,'#137568');circle(ctx,...center(k),r*.36,'#bef8df',3)}
  }
  if(botTurn()||waiting(G))return;
@@ -1087,7 +1097,7 @@ function paintMarks(){
    for(const k of optionsFor(G,sel,targets))if(validTarget(G,sel,k,targets))hintMap.add(k);
   }
   for(const k of hintMap){
-   if(b[k])circle(ctx,...center(k),r+2,'#ffe995',5);
+   if(b[k])circle(ctx,...pieceCenter(k),r+2,'#ffe995',5);
    else circle(ctx,...center(k),space*.079,'#12625daf');
   }
   for(const k of targets)circle(ctx,...center(k),r,'#ffdc79',5);
@@ -1095,7 +1105,7 @@ function paintMarks(){
  if(hover>=0&&!b[hover]&&(sel>=0?hintMap.has(hover):!place(G,stageOf(G),hover).err)){
   ctx.globalAlpha=.51;drawStone(hover,G.turn);ctx.globalAlpha=1;
   const out=playThrough(G,sel,[...targets,hover]);
-  if(!out.err)for(const j of out.captured||[])circle(ctx,...center(j),r,'#fc5536',7);
+  if(!out.err)for(const j of out.captured||[])circle(ctx,...pieceCenter(j),r,'#fc5536',7);
  }
  drawTouchRing();
 }
@@ -1311,10 +1321,16 @@ function soundView(){
  const label=data.sound?'关闭音效':'开启音效';
  $('sound').title=label;$('sound').setAttribute('aria-label',label);$('sound').innerHTML=icon(data.sound?'sound':'mute');
 }
+function placedStone(){return G.last.some(k=>G.b[k]===1||G.b[k]===2)}
+function effectAudio(){
+ if(!data.sound||window.songyueBoss?.hidden||document.hidden)return null;
+ audio=audio||new (window.AudioContext||window.webkitAudioContext)();
+ if(audio.state==='suspended'||audio.state==='interrupted')audio.resume().catch(()=>{});
+ return audio;
+}
 function tone(n,len=.16,delay=0,kind='sine'){
- if(!data.sound||window.songyueBoss?.hidden)return;
  try{
-  audio=audio||new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();
+  if(!effectAudio())return;
   const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime+delay;
   o.type=kind;o.frequency.setValueAtTime(n,t);o.frequency.exponentialRampToValueAtTime(n*.93,t+len);
   v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(.075,t+.007);v.gain.exponentialRampToValueAtTime(.0001,t+len);
@@ -1425,12 +1441,13 @@ function execute(i,points){
  clearPick();maskHand();
  if(i===-2&&G.passes===1)toast('已虚着，等待对方回应');
  if(i>=0){
-  data.stats.skills++;tone(285+i*21,.23);tone(570+i*21,.28,.09);
+  data.stats.skills++;
+  if(!placedStone()){tone(285+i*21,.23);tone(570+i*21,.28,.09)}
   if(G.effects.length&&!activeFX())showLastPoint(true);
   castNotice(p,i);
  }else{
-  tone(p===1?490:635,.095,0,'triangle');tone(940,.049,.004);
-  if(p===2&&vsAI(G))showLastPoint();
+  if(i===-2)tone(420,.10);
+  else if(p===2&&vsAI(G))showLastPoint();
  }
  const notice=G.log[0].relics||'';
  if(i!==-2&&tower(G)&&human&&!G.log[0].continued&&G.winner===null&&encoreIn(G)===12){
@@ -1620,7 +1637,7 @@ function showSetup(){
   const list=data.meta.nextRun;
   body='<p>共三层，每层 9–11 关、3–5 条路线。每战恢复全部招式，整趟沿用所选棋盘和开局方式。</p>'+
    '<div class="summary">新旅程 · '+data.meta.max+' 条命 · '+(list.includes('purse')?92:12)+' 铜钱 · 起手 '+(list.includes('manual')?6:4)+' 招<br>'+
-   (list.length?'下次新开围棋爬塔自动使用 · '+supplyNames(list)+(exists?'<br>继续旧旅程不会消耗。':''):'战斗赚经验，可到局外商店购买下次爬塔的道具。')+'</div>';
+   (list.length?'下次新开围棋爬塔自动使用 · '+supplyNames(list)+(exists?'<br>继续旧旅程不会消耗。':''):'战斗赚经验，可到局外商店购买一次性道具。')+'</div>';
  }
  body+=pacePicker(chosenSteady,false,m,chosenSize);
  if(vsAI({mode:m}))body+=stylePicker(chosenStyle);
@@ -1798,15 +1815,15 @@ function showHelp(){
  const intro=game&&plain(G)?'<p><strong>本局 · '+paceName(G)+' · '+G.n+' 路先提 '+goal(G)+' 子</strong></p><p>'+classicRules+' 黑先白后，只比提子。点棋子查气，堵住一串棋的最后一气即可提走。禁止自杀和全局同形。连续两手虚着按提子数结算，同数为和棋。超提每子奖励 1 点局外经验。</p>':'<p>'+(game?'<strong>本局 · '+paceName(G)+' · '+G.n+' 路先提 '+goal(G)+' 子</strong><br>':'')+classicRules+' 其他玩法的非对称模式下，简单 9 路先提 7 子，普通 13 路先提 11 子。对称模式下，分别先提 10 子和 15 子。黑先白后，不比地盘。技能竞技、技能人机和爬塔，对称开局摆对称阵，非对称开局为空盘。神仙打架也可以选择阵型。贴身截气不进塔，9 路小飞双翼可重复用。点任意棋子查看整串的气，红圈表示只剩一气。</p><p>上下左右相连的同色棋为一串，紧邻的空点是气。堵完最后一气就提走整串。禁止自杀和全局同形，劫争须先在别处行棋。多子招式逐颗判定，整招结算后达标即胜。轮到你时可点「虚着」，爬塔点「提议数子」。连续两手虚着立即比较双方提子数，同数为和棋。电脑在中后盘平静时接受，继续落子代表拒绝。超出提子目标时，胜方每超 1 子得 1 点局外经验。</p><p>非对称模式全程每回合自然回能 1 点。对称模式在 9 路第 24 手、13 路第 38 手后改为自然回能 2 点。神仙打架不消耗能量。青绿色点提示技能可落位置，红叉表示本手封锁。</p>';
  const section=(h,p)=>'<h3>'+h+'</h3><p>'+p+'</p>';
  const dark=section('技能竞技 · 技能人机','各自随机抽 5 张牌，首手前可换一批。用完弃掉，每行动 5 次补 1 张。双方起手各有一张强牌，自己的第 4 次行动起才能使用。双方手牌保密，已出过的招式可在战报中查看。同屏时请在换人后再查看手牌。');
- const climb=section('奇妙爬塔','三层地图，每层 9–11 关，3–5 条路线。顺着连线前进，击败第三层首领登顶。藏宝阁三选一，茶馆二选一。每次刷新宝物花 8 铜钱，持有如意算盘时每处首次刷新免费。临时借牌仅本战有效，基础牌已齐时不再补发。默认起手 4 招，第一战前可换一批。围棋局外商店的「下次爬塔」道具适用于两种阵型和棋盘尺寸。只在下次新开的围棋爬塔使用，继续旧档不消耗，重试与换层保留效果。在行囊里可查看本次道具。玩家的一般招式每战限用一次，临时借来的招式只在当局有效。借招还招会当场施放对手最近的招式，按原招选点，基础消耗 2 能量，不额外落子。对手技能随机生成并公开，同关重试不换招。怪物施法后保留技能，全部招式共享 3 回合冷却。同一招在精英怪手中冷却 4 回合，首领冷却 5 回合，两种冷却同时计时。9 路的「小飞双翼」打出后保留。')+
+ const climb=section('奇妙爬塔','三层地图，每层 9–11 关，3–5 条路线。顺着连线前进，击败第三层首领登顶。藏宝阁三选一，茶馆二选一。每次刷新宝物花 8 铜钱，持有如意算盘时每处首次刷新免费。临时借牌仅本战有效，基础牌已齐时不再补发。默认起手 4 招，第一战前可换一批。围棋局外商店的「一次性道具」适用于两种阵型和棋盘尺寸。只在下次新开的围棋爬塔使用，继续旧档不消耗，重试与换层保留效果。在行囊里可查看本次道具。玩家的一般招式每战限用一次，临时借来的招式只在当局有效。借招还招会当场施放对手最近的招式，按原招选点，基础消耗 2 能量，不额外落子。对手技能随机生成并公开，同关重试不换招。怪物施法后保留技能，全部招式共享 3 回合冷却。同一招在精英怪手中冷却 4 回合，首领冷却 5 回合，两种冷却同时计时。9 路的「小飞双翼」打出后保留。')+
  '<p>观众救场 · 每行动 12 次，回复 2 点能量，从「长蛇出洞」「绝处逢生」「小飞双翼」中随机借一招。若三招都在手里，就只回能量。</p><p>输棋通常扣一条命，平局不扣命。护心灯每层可免去一次扣命，最后一条命优先用护心灯，再用涅槃羽。原地再战时，初始能量每次增加 1 点，最多加 2 点，总能量上限 8。每战能悔棋一次，持回梦枕可悔两次。每战根据胜负、施法和棋局表现发经验，直接计入局外商店。主动认输不计。</p>'+
- '<p>登顶后每 5 枚剩余铜钱折合 1 点局外经验。岔路处可选择去向。宝箱和商店随机给出三招，可选一招或跳过。铜钱只供本次登塔使用。局外商店可用经验解锁新招、增加初始生命，或购买下次爬塔的道具。累计每 100 经验升一级。</p>';
+ '<p>登顶后每 5 枚剩余铜钱折合 1 点局外经验。岔路处可选择去向。宝箱和商店随机给出三招，可选一招或跳过。铜钱只供本次登塔使用。局外商店可用经验解锁新招、增加初始生命，或购买一次性道具。累计每 100 经验升一级。</p>';
  const old=['','两人同屏对弈，轮流落子。','你执黑先手，可以在开局时选择电脑难度。','两人同屏轮流行动，每招限用一次。','你执黑先手，双方每招限用一次。','','无限能量，不含沿边摆摊。每次施法后，再行动 3 次才能重用。'];
  const catalog=loot.catalogue(relicView);
  const details=game?(tower(G)?climb+catalog:duel(G)?dark:section(MODES[m][0],old[m]+(supportsPool(m)?(G.limited?'双方各随机获得 5 招，不补牌。':'双方均可使用全部招式。'):''))):dark+climb+catalog;
  const index=g=>{const ids=bookIds(g);return '<details><summary>'+MODES[g.mode][0]+' · 技能图鉴 · '+ids.length+' 招</summary><div class="stack">'+ids.map(i=>skillRow(i,g,true)).join('')+'</div></details>'};
- openBox('help','玩法说明 <small class="release">v5.7</small>',(game&&vsAI(G)?stylePicker(G.run.aiStyle||'hunt',true):'')+intro+details+(!game||!plain(G)?section('落子与施法','双方各行动一手为一个回合。连落多子只算一手。点击技能，按提示在棋盘选点，再点技能或按 Esc 取消。技能落子也须遵守提子和禁入规则。')+(m===6?'':'<p>闪电数字为能量消耗。通常初始 3 点，换手时接手方恢复 1 点，最多 8 点。非对称模式不会提高自然回能。禁言持续 3 个己方回合，期间可普通落子或虚着。锁魂链单独触发只封一手。</p>')+(game?index(G):index({mode:5})+index({mode:7})):'')+
- section('好友联机','房主建房，把邀请链接或 7 位房间码发给好友。对局中点「申请悔棋」，经对方同意后退回你上次行动前，之后的应手也会撤回。拒绝、关闭或超时都保留原局面。两人同意再战后自动换先手。返回大厅会断开连接，先由房主重连房间，好友再用原设备重连。')+section('进度与操作','点顶部「返回大厅」保存离开。大厅列出未完成的进度，可直接继续或重新开始。同一玩法的两种开局分别存档。手机先点交叉点预览，再点同一点确认。点别处改选，按「取消预览」清除。多步技能逐点确认。鼠标单击落子，也可用方向键移动，回车落子。结算后不能悔棋。换设备可用「存档与同步」迁移进度。')+'<hr><small>技能围棋 · 提子为王　松月棋社</small>');
+ openBox('help','玩法说明 <small class="release">v6.4</small>',(game&&vsAI(G)?stylePicker(G.run.aiStyle||'hunt',true):'')+intro+details+(!game||!plain(G)?section('落子与施法','双方各行动一手为一个回合。连落多子只算一手。点击技能，按提示在棋盘选点，再点技能或按 Esc 取消。技能落子也须遵守提子和禁入规则。')+(m===6?'':'<p>闪电数字为能量消耗。通常初始 3 点，换手时接手方恢复 1 点，最多 8 点。非对称模式不会提高自然回能。禁言持续 3 个己方回合，期间可普通落子或虚着。锁魂链单独触发只封一手。</p>')+(game?index(G):index({mode:5})+index({mode:7})):'')+
+ section('好友联机','房主建房，把邀请链接或 7 位房间码发给好友。对局中点「申请悔棋」，经对方同意后退回你上次行动前，之后的应手也会撤回。拒绝、关闭或超时都保留原局面。两人同意再战后自动换先手。返回大厅会断开连接，先由房主重连房间，好友再用原设备重连。')+section('棋子动效','开启特效后，移动鼠标或轻轻倾斜手机，棋子会跟着动。手机如显示「开启体感」，请点按并允许访问运动与方向。晃动只改变显示，实际落点不变。系统的减少动态效果会停用此功能。')+section('进度与操作','点顶部「返回大厅」保存离开。大厅列出未完成的进度，可直接继续或重新开始。同一玩法的两种开局分别存档。手机先点交叉点预览，再点同一点确认。点别处改选，按「取消预览」清除。多步技能逐点确认。鼠标单击落子，也可用方向键移动，回车落子。结算后不能悔棋。换设备可用「存档与同步」迁移进度。')+'<hr><small>技能围棋 · 提子为王　松月棋社</small>');
 }
 function showEnemy(){
  if(tower(G)&&G.run.foe)return foeInfo(G.run.foe,G.run.enemy,true);
@@ -2053,7 +2070,7 @@ function netReceive(ctx,m){
   }
   const before=previousBoard(m.e?.i);
   if(m.count!==G.net.moves.length+1||!remoteMove(G,m.e))return linkError('收到不合法的棋步，已停止同步。');
-  clearPick();tone(630,.12);
+  clearPick();if(!placedStone())tone(630,.12);
   if(m.e.i>=0){data.stats.skills++;castNotice(3-G.net.my,m.e.i)}
   if(G.effects.length&&!activeFX())showLastPoint(true);
   if(m.e.i===-2)toast('好友已虚着，可选择同意数子');
@@ -2424,7 +2441,7 @@ $('shop').onclick=showShop;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hidePrivate()});
 window.addEventListener('blur',hidePrivate);
 window.addEventListener('pagehide',hidePrivate);
-$('sound').onclick=()=>{data.sound=!data.sound;soundView();tone(528);save()};
+$('sound').onclick=()=>{data.sound=!data.sound;if(!data.sound)table?.silence();soundView();tone(528);save()};
 $('statsBtn').onclick=showStats;$('help').onclick=showHelp;
 $('undo').onclick=undo;$('restart').onclick=restart;$('cancel').onclick=cancelPick;
 $('reroll').onclick=()=>{if(reroll(G)){clearPick();render();save();reveal()}};
@@ -2439,7 +2456,7 @@ $('resultBtn').onclick=results;
 $('logBtn').onclick=()=>openBox('log','本局战报','<p>'+titleOf(G)+' · 共 '+G.log.length+' 手</p><div class="stack" style="margin-top:12px">'+entries()+'</div>');
 $('items').onclick=()=>{if(tower(G))showBag()};
 window.songGame={
- detach(){window.inkFX?.stop(true);clearTimeout(timer);cancelAI(true);stopLink()},
+ detach(){table?.release();window.inkFX?.stop(true);clearTimeout(timer);cancelAI(true);stopLink()},
  safe:()=>view==='hall'&&!dlg.open,
  refresh(){
   if(view!=='hall'||dlg.open)return;

@@ -8,7 +8,7 @@ const key='songyue.liuguang.1';
 const copy=obj=>JSON.parse(JSON.stringify(obj));
 const s={
  resolution:'auto',online:false,config:{n:4,h:1,fast:false,simple:true},sound:true,fxOn:false,loading:false,reason:'',lookX:0,lookY:0,
- page:0,view:0,history:0,pick:null,focus:null,hover:null,press:null,warning:false,gate:false,
+ actor:3,favorite:3,motion:1,closeup:false,bones:false,react:null,page:0,view:0,history:0,pick:null,focus:null,hover:null,press:null,warning:false,gate:false,
  g:null,save:null,fx:null,popup:null,toast:null,victory:0
 };
 let W=0,H=0,images,spots,zones=[],dirty=true,clock=0,last=0,painted=-100,wait=0,ac,noise;
@@ -19,7 +19,7 @@ const coarse=!!window.matchMedia?.('(pointer: coarse)').matches;
 let use3D=!reduced&&!coarse&&(navigator.hardwareConcurrency||6)>=4&&(navigator.deviceMemory||6)>=4;
 function store(){
  try{
-  localStorage.setItem(key,JSON.stringify({resolution:s.resolution,config:s.config,quality,fxOn:s.fxOn,sound:s.sound,game:s.save}));
+  localStorage.setItem(key,JSON.stringify({resolution:s.resolution,config:s.config,favorite:s.favorite,motion:s.motion,quality,fxOn:s.fxOn,sound:s.sound,game:s.save}));
   s.warning=false;
  }catch{s.warning=true}
 }
@@ -27,6 +27,8 @@ function restore(){
  try{
   const data=JSON.parse(localStorage.getItem(key)||'{}');
   if(L.valid(data.game))s.save=data.game;
+  if(Number.isInteger(data.favorite)&&L.cast[data.favorite])s.actor=s.favorite=data.favorite;
+  if([0,1,2].includes(data.motion))s.motion=data.motion;
   const cfg=data.config;
   if(Number.isInteger(cfg?.n)&&cfg.n>=2&&cfg.n<=8&&Number.isInteger(cfg.h)&&cfg.h>=1&&cfg.h<=cfg.n){
    s.config={n:cfg.n,h:cfg.h,fast:!!cfg.fast,simple:cfg.simple!==false}
@@ -34,7 +36,7 @@ function restore(){
   if(['auto','720','1080','1440','2160'].includes(data.resolution))s.resolution=data.resolution;
   if(['high','low'].includes(data.quality)){
    quality=data.quality;use3D=quality==='high'
-  }else if(data.fxOn===false)use3D=false;
+  }
   if(typeof data.sound==='boolean')s.sound=data.sound;
  }catch{s.warning=true}
 }
@@ -59,14 +61,19 @@ function measure(){
 }
 function loadStudio(){
  // A separate, lazy asset bundle also works when the ZIP is opened via file://.
- if(L.studio)return Promise.resolve();
+ if(L.studio&&L.meshBank&&L.expressions)return Promise.resolve();
  if(pending)return pending;
- pending=new Promise((resolve,reject)=>{
-  const tag=document.createElement('script');
-  tag.onload=()=>{tag.remove();pending=null;L.studio?resolve():reject(Error('Missing images'))};
-  tag.onerror=()=>{tag.remove();pending=null;reject(Error('Image script unavailable'))};
-  tag.src='studio.js?v=630';document.head.appendChild(tag);
- });
+ function asset(name){
+  return new Promise((resolve,reject)=>{
+   const tag=document.createElement('script');
+   tag.onload=()=>{tag.remove();resolve()};
+   tag.onerror=()=>{tag.remove();reject(Error('Missing '+name))};
+   tag.src=name+'.js?v=660';document.head.appendChild(tag)
+  })
+ }
+ pending=Promise.all([asset('studio'),asset('expressions')]).then(()=>{
+  if(!(L.studio&&L.meshBank&&L.expressions))throw Error('Missing images')
+ }).finally(()=>{pending=null});
  return pending
 }
 function staticMode(reason=''){
@@ -74,7 +81,7 @@ function staticMode(reason=''){
  if(world){world.close();world=null}
  if(worldCanvas){worldCanvas.remove();worldCanvas=null}
  images=lightImages;s.lookX=s.lookY=0;s.reason=reason;
- if(L.studio)delete L.studio;
+ delete L.studio;delete L.meshBank;delete L.expressions;s.bones=false;s.demo=null;s.react=null;
  if(s.fx){
   const lastSeat=s.fx.ev?.by??-1;
   s.popup=null;incoming(lastSeat)
@@ -93,7 +100,8 @@ async function highMode(){
   if(!context)throw Error('WebGL 2');
   await loadStudio();
   if(request!==ticket)return;
-  const data=await Promise.all(L.studio.map(url=>load(url,true)));
+  const data=await Promise.all([...L.studio,...L.expressions].map(url=>load(url,true)));
+  data.splice(7,0,...lightImages.slice(7,14));
   if(request!==ticket)return;
   if(context.isContextLost())throw Error('Lost on load');
   const driver=L.createStudio(layer,data,()=>{
@@ -156,7 +164,7 @@ function updateSave(){
  store();
 }
 function lobby(){
- Object.assign(s,{g:null,view:0,history:0,page:0,pick:null,focus:null,gate:false,fx:null,popup:null,toast:null,drag:null});
+ Object.assign(s,{g:null,react:null,view:0,history:0,page:0,pick:null,focus:null,gate:false,fx:null,popup:null,toast:null,drag:null});
  dirty=true
 }
 function start(resume=false){
@@ -249,7 +257,17 @@ function click(id){
   else if(window.songyueReturnHome)window.songyueReturnHome();
   else location.href='../index.html';
  }else if(id==='quality'){s.popup='quality'}
- else if(id==='cast'){s.popup='cast';s.demo=null}
+ else if(id==='cast'){s.popup='cast';s.demo=null;s.bones=false}
+ else if(id==='closeup'){s.closeup=!s.closeup}
+ else if(id==='bones'){s.bones=!s.bones}
+ else if(id==='motion'){
+  s.motion=(s.motion+1)%3;
+  s.demo={kind:'spring',start:clock};settings()
+ }else if(/^greet[1-7]$/.test(id)){
+  const slot=Number(id.slice(-1)),i=s.react?.slot===slot?(s.react.i+1)%4:0;
+  s.react={slot,i,kind:['wink','glance','smile','spring'][i],start:clock};
+ }else if(id==='pinActor'){s.favorite=s.actor;settings()}
+ else if(id==='cast3d'){quality='high';highMode();store()}
  else if(/^actor[0-6]$/.test(id)){s.actor=Number(id.slice(-1));s.demo=null}
  else if(id.startsWith('demo-')){s.demo={kind:id.slice(5),start:clock}}
  else if(id.startsWith('res-')){
@@ -403,7 +421,8 @@ function frame(timestamp){
    const a=1-Math.exp(-dt*.008);
    s.lookX+=(mouseX-s.lookX)*a;s.lookY+=(mouseY-s.lookY)*a;
   }
-  const interval=s.fx||s.drag||moving?15:end?30:40;
+  const reacting=s.react&&clock-s.react.start<2350;
+  const interval=s.fx||s.drag||moving||reacting||s.popup==='cast'?15:end?30:32;
   if(dirty||(s.fxOn&&animate&&clock-painted>=interval))paint();
  }
  requestAnimationFrame(frame)
@@ -430,7 +449,7 @@ window.addEventListener('keydown',e=>{
 });
 function load(name,embedded=false){
  return new Promise((resolve,reject)=>{
-  const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=embedded?name:name+'.webp?v=630'
+  const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=embedded?name:name+'.webp?v=660'
  })
 }
 window.songyueBoss?.subscribe(covered=>{
@@ -441,7 +460,8 @@ window.songyueBoss?.subscribe(covered=>{
  }else if(s.online&&s.fx)incoming(-1)
 });
 restore();measure();
-Promise.all(['deck0','deck1','deck2','deck3','deck4','room','room-v','people','guests','reaction','stone','rail'].map(n=>load(n))).then(imgs=>{
+Promise.all([...['deck0','deck1','deck2','deck3','deck4','room','room-v'].map(n=>load(n)),
+ ...L.castArt.map(url=>load(url,true)),load('stone'),load('rail')]).then(imgs=>{
  lightImages=images=imgs;paint();boot.remove();requestAnimationFrame(frame);if(use3D)highMode();if(net&&location.hash?.includes('join='))net.form()
 }).catch(()=>{
  boot.innerHTML='牌桌载入失败，请检查文件是否完整解压。<br><a href="./index.html">重试</a>　<a href="../index.html">返回棋社</a>'

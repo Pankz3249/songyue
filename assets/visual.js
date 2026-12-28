@@ -13,6 +13,7 @@
   button.title=on?'关闭增强特效，保留原版反馈':'开启技能与胜负特效';
   document.getElementById('visualState').textContent=on?'开':'关';
   if(!on)window.inkFX?.stop(true);
+  document.dispatchEvent(new Event('songyue-effects'));
  }
  window.inkEnabled=enabled;
  button.onclick=()=>{

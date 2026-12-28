@@ -116,15 +116,15 @@ function render(c,W,H,images,s,t,world){
    const a=L.theater(W,H,s,0);
    const ww=a.rx/.473,hh=a.ry/.232;
    const rh=W/H<1.09?hh*.84:hh;
-   c.drawImage(images[11],mid-ww/2,a.cy-rh*.508,ww,rh);
+   c.drawImage(images[15],mid-ww/2,a.cy-rh*.508,ww,rh);
    for(const v of a.seats){
     const [u,b,w,h]=v.tile,p=images[v.index];
-    c.drawImage(p,u*p.width,b*p.height,w*p.width,h*p.height,v.x-v.w/2,v.y-v.w/2,v.w,v.w);
+    c.drawImage(p,u*p.width,b*p.height,w*p.width,h*p.height,v.x-v.w/3,v.y-v.w/2,v.w*2/3,v.w);
    }
    // Pre-rendered using the live table's camera. Trim only the transparent upper margin.
    c.save();c.translate(mid,a.cy);
    if(g?.dir<0)c.scale(-1,1);
-   c.drawImage(images[10],-ww/2,hh*(550/1944-.508),ww,hh*(1394/1944));
+   c.drawImage(images[14],-ww/2,hh*(550/1944-.508),ww,hh*(1394/1944));
    c.restore()
   }
   c.fillStyle=lin(0,0,0,navH*1.6,'#030a0ed4','#05090d4a','#030b0d00');
@@ -231,12 +231,16 @@ function render(c,W,H,images,s,t,world){
   const deck=spots.deck,top=spots.top;
   for(let j=0;j<count;j++){
    const v=stage.seats[j],pl=v.slot,u=display.players[pl],a=pl===display.turn;
+   if(world&&shown&&!s.fx&&g.phase!=='end'){
+    const ww=min(v.w*.61,W/(count+.1));
+    hit('greet'+pl,v.x-ww*.5,v.y-v.w*.49,ww,v.w*.55,'与'+L.actors[v.model].name+'互动')
+   }
    const x=v.x,sw=min(144,W/(count+.22)-4),tight=sw<77;
    const bh=tight?33:short?26:small?29:34;
    const bw=tight?sw:min(sw,Math.max(87,u.name.length*17+56));
    const y=v.edge+(tight?10:small?6:-4);
    const tally=u.hand.length,ac=tally===1?'#ff9571':gold;
-   spots.seats[pl]={x:v.x+(v.paper[1]-.5)*v.w,y:v.y+v.w*(v.cardY-.5),w:Math.max(24,v.w*.082),r:0};
+   spots.seats[pl]={x:v.x+(v.grip-.5)*v.w,y:v.y+v.w*(v.cardY-.5),w:Math.max(24,v.w*.082),r:0};
    c.save();c.shadowColor=a?'#ffd573':'#151029ac';c.shadowBlur=a?9+pulse*9:5;
    rect(x-bw/2,y-bh/2,bw,bh,9,a?'#683b20f7':'#100e20dd',a?'#fff0b5':'#ffecbb8a',a?1.8:1);
    c.shadowColor='transparent';
@@ -354,60 +358,92 @@ function render(c,W,H,images,s,t,world){
   if(lit)btn(hot?'draw':'play',hot?'摸一张':selected!==null&&L.rank(selected)===13?'选择花色':'出牌',R-btnW,footerY-buttonH/2,btnW,buttonH,hot||selected!==null?'gold':'off',small?16:18);
   else btn(s.online?'room':'speed',s.online?'房间 '+s.code:'电脑 · '+(s.config.fast?'快速':'常速'),R-btnW,footerY-buttonH/2,btnW,buttonH,'',small?13:15)
  }
+ // 直接投影 GPU 使用的关节矩阵，青色为衣料和挂件，珊瑚色为胸部随动关节。
+ function skeleton(v,horizontal,ay){
+  const j=L.actors[v.model].joints;
+  const points=j.map(({x,y,z},i)=>{
+   const a=L.rig.transform(v.matrix,i,x,y,z);
+   return [v.x+(a[0]-512)*v.w/1536,v.y+(a[1]-768)*v.w/1536]
+  });
+  c.save();c.beginPath();c.rect(0,0,horizontal?W*.535:W,horizontal?H:ay-28);c.clip();
+  c.fillStyle='#03132242';c.fillRect(0,0,W,H);
+  const colour=i=>i===30||i===32?'#ff886c':(i>11&&i<=25)||i===31||i===33?'#6ef5ea':'#ffdf98';
+  const width=clamp(v.w*.0025,1.5,3.5);
+  for(let i=1;i<j.length;i++){
+   const p=[points[j[i].parent],points[i]];
+   poly(p,null,'#041622b8',width+2.5);poly(p,null,colour(i),width)
+  }
+  points.forEach(([x,y],i)=>dot(x,y,i>=30?width*2.7:width*1.73,colour(i),'#061d32',1.25));
+  c.restore()
+ }
  function gallery(){
   c.clearRect(0,0,W,H);
-  const k=s.actor||0,v=L.portrait(W,H,s,t),actor=L.cast[k];
+  const k=s.actor??3,v=L.portrait(W,H,s,t),actor=L.cast[k];
   const horizontal=W/H>=1.09,base=horizontal?W*.756:mid;
-  const row=min(484,horizontal?W*.415:W-26),unit=row/7;
-  const ay=horizontal?H*.64:H-(world?101:54);
-  const end=horizontal?ay+min(90,H*.157):H-38;
+  const row=min(506,horizontal?W*.432:W-20),unit=row/7;
+  const ay=horizontal?H*(world?.49:.60):H-(world?169:101);
+  const end=horizontal?ay+min(90,max(unit*.49+28,H*.157)):H-38;
   if(world)world.begin(W,H,s,t);
   else{
    const m=L.viewRoom(W,H),img=images[m.index],pic=images[v.index],[u,b,w,h]=v.tile;
    c.drawImage(img,m.x*img.width,m.y*img.height,m.w*img.width,m.h*img.height,0,0,W,H);
    c.fillStyle=fade(v.x,H*.36,v.w*.7,'#19356366','#060e23f6');c.fillRect(0,0,W,H);
    for(const r of [.352,.363])dot(v.x,v.y-v.w*.103,v.w*r,null,'#efc7859c',1);
-   c.drawImage(pic,u*pic.width,b*pic.height,w*pic.width,h*pic.height,v.x-v.w/2,v.y-v.w/2,v.w,v.w);
+   c.drawImage(pic,u*pic.width,b*pic.height,w*pic.width,h*pic.height,v.x-v.w/3,v.y-v.w/2,v.w*2/3,v.w);
   }
-  const long=H>W*1.76;
-  const titleY=horizontal?H*.37:long?H*.112:ay-unit*.5-72;
-  const shade=long?min(ay,v.y+v.w*.466):ay;
-  if(long){c.fillStyle=lin(0,0,0,titleY+83,'#04112ace','#04112a60','#04112a00');c.fillRect(0,0,W,H)}
-
-  c.fillStyle=horizontal?lin(0,H*.82,0,H,'#06102400','#061024ac'):lin(0,long?shade-120:titleY-74,0,shade,'#05102400','#051024b5','#051024ff');
-  c.fillRect(0,0,W,H);
+  const titleY=horizontal?H*.203:30;
   if(horizontal){
-   c.fillStyle=lin(W*.45,0,W*.81,0,'#06102400','#071125b6','#081227f0');
+   c.fillStyle=lin(W*.44,0,W*.79,0,'#06102400','#071125c9','#081227f5');
    c.fillRect(0,0,W,H);
-   tag('流 光 牌 局',base,H*.2,133,16);
+   tag('流 光 牌 局',base,H*.085,min(133,row*.46),H<650?13:16);
+  }else{
+   c.fillStyle=lin(0,ay-unit*.45-75,0,ay,'#04132600','#061426c7','#071329ff');c.fillRect(0,0,W,H);
+   c.fillStyle=lin(0,0,0,83,'#04112af5','#04112a99','#04112a00');c.fillRect(0,0,W,H)
   }
+  if(world&&s.bones)skeleton(v,horizontal,ay);
   c.save();c.shadowColor='#031025';c.shadowBlur=9;
   btn('close','牌局大厅',small?8:26,small?10:20,100,40,'bare',15,'back','返回牌局大厅');
-  text('0'+(k+1)+'  /  07',W-(small?24:38),small?30:40,15,gold,600,'right',fonts);
-  const fs=horizontal?min(H*.095,78):36;
+  const pinned=k===(s.favorite??3);
+  btn('pinActor',pinned?'已选牌友':'设为牌友',horizontal?base-54:W-117,horizontal?H*.375-17:10,108,35,pinned?'on':'',14);
+  const fs=horizontal?min(H*.079,70):23;
   text(actor.name.split('').join(' '),base,titleY,fs,lin(0,titleY-fs*.46,0,titleY+fs*.51,'#fffbeb','#ffecca','#e9b25d'),700,'center',fonts);
-  text(actor.detail,base,titleY+fs*.95,horizontal?18:14,'#ffe4b4',500,'center',fonts);
+  if(horizontal)text(actor.detail,base,H*.288,H<650?14:17,'#ffe4b4',500,'center',fonts);
+  else if(H>W*1.76&&!(world&&s.closeup))text(actor.detail,base,67,14,'#ffe4b4',500,'center',fonts);
   c.restore();
   for(let i=0;i<7;i++){
    const a=L.cast[i],x=base+(i-3)*unit,r=unit*.425,p=images[a.index],sel=i===k;
-   const [u,b,w,h]=a.tile,sw=.302;
+   const sw=320;
    c.save();
    if(sel){c.shadowColor='#ffc668';c.shadowBlur=13}
    dot(x,ay,r+1,lin(x,ay-r,x,ay+r,sel?'#f5b961':'#577086',sel?'#6c472c':'#091731'),sel?'#ffe2a7':'#bcb9b4ad',sel?2:1);
    c.shadowColor='transparent';dot(x,ay,r-.5);c.clip();
-   c.drawImage(p,(u+(a.face[0]-sw*.5)*w)*p.width,(b+(a.face[1]-sw*.5)*h)*p.height,sw*w*p.width,sw*h*p.height,x-r,ay-r,r*2,r*2);
+   c.drawImage(p,a.face[0]*p.width-sw/2,a.face[1]*p.height-sw/2,sw,sw,x-r,ay-r,r*2,r*2);
    if(!sel&&hover!=='actor'+i)dot(x,ay,r,'#0c163535');
    c.restore();
-   if(sel)star(x,ay+r+1,5,'#ffdf96');
+   if(i===(s.favorite??3))star(x,ay+r+1,6,'#ffdf96');
    hit('actor'+i,x-unit*.492,ay-unit*.49,unit*.984,unit*.98,'查看'+a.name)
   }
   if(world){
-   const step=row/3;
-   ['smile','play','shock'].forEach((kind,i)=>{
-    const lit=s.demo?.kind===kind&&t-s.demo.start<1460;
-    btn('demo-'+kind,['会心一笑','演示出牌','惊讶'][i],base+(i-1.5)*step+4,end-21,step-8,42,lit?'on':i===1?'gold':'',small?14:16)
-   })
-  }else if(horizontal)text('静态画质  ·  切换至高配可预览动作',base,end,14,dim,500,'center',sans,row);
+   const h=horizontal?min(43,H*.069):35,fs=row<311?12:row<411?14:16;
+   function line(y,items){
+    const step=row/items.length;
+    items.forEach(([id,label,tone,alt],i)=>{
+     const on=id.startsWith('demo-')&&s.demo?.kind===id.slice(5)&&t-s.demo.start<L.durationFor(s.demo.kind);
+     btn(id,label,base-row/2+step*i+3,y-h/2,step-6,h,on?'on':tone||'',fs,null,alt)
+    })
+   }
+   const y=horizontal?H*.622:H-114,gap=horizontal?min(76,H*.106):42;
+   line(y,[['demo-wink','眨眼'],['demo-glance','侧眸'],['demo-hush','浅笑'],['demo-smile','开怀']]);
+   line(y+gap,[['demo-shock','惊讶'],['demo-play','演示出牌','gold'],['demo-spring','回弹演示']]);
+   line(y+gap*2,[['closeup',s.closeup?'还原视角':'人物特写',s.closeup?'on':''],
+    ['bones',s.bones?'隐藏骨架':'显示骨架',s.bones?'on':''],
+    ['motion','动态 · '+['轻柔','自然','明显'][s.motion??1],'','切换随动强度并演示']]);
+   if(horizontal){
+    const info=s.bones?(L.actors[v.model].chest?'金色 主骨  ·  青色 衣饰  ·  珊瑚色 胸部':'金色 主骨  ·  青色 衣饰'):
+     (s.pixels?s.pixels+'   /   ':'')+'实时 3D  ·  牌桌上可点角色互动';
+    text(info,base,y+gap*2+min(H*.093,69),H<650?12:14,dim,500,'center',sans,row)
+   }
+  }else btn('cast3d',s.loading?'正在载入模型…':s.reason?'3D 暂不可用 · 重试':'开启 3D 动作',base-row/2,end-21,row,42,s.loading?'off':'gold',15);
  }
  function curtain(){
   zones.length=0;c.fillStyle='#01091bc9';c.fillRect(0,0,W,H)
@@ -427,7 +463,7 @@ function render(c,W,H,images,s,t,world){
    for(let i=0;i<2;i++){
     const q=i?'high':'low',active=!!world===!!i,yy=y+75+i*99;
     const caption=i?'高配  ·  实时 3D':'低配  ·  静态画面';
-    const note=i?'立体牌桌、惯性动作、动态光影':'高清桌面与牌面，关闭连续动画';
+    const note=i?'骨骼随动、高清表情，点牌友可互动':'静态人物和牌桌，关闭表情及骨骼动画';
     rect(x+21,yy,w-42,87,13,active?'#594936':hover===q?'#284a3c':'#131c31e6',active?gold:'#809789',active?1.6:1);
     text(caption,x+39,yy+26,18,active?gold:white,700,'left',fonts);
     if(active)text('当前',z-39,yy+26,13,gold,600,'right');

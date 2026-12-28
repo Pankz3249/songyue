@@ -35,7 +35,7 @@
    const supplies='<p>下次新开'+(go?'围棋':'五子棋')+'爬塔时自动使用，仅该趟有效。继续旧档不消耗。每种限购一件，不同道具可叠加。</p>'+
    '<div class="stack">'+Object.keys(SUPPLIES).map(k=>supplyRow(k,null,m,icon)).join('')+'</div>';
    return '<div class="account"><b>等级 '+(1+Math.floor(m.total/100))+'</b><span>可用 <strong>'+m.xp+'</strong> 经验</span></div><div class="meter"><i style="width:'+m.total%100+'%"></i></div><p>累计 '+m.total+' 经验，距升级还差 '+(100-m.total%100)+'。消费经验不会降级。</p>'+
-   '<div class="shopTabs" role="group" aria-label="商品类型"><button data-shop="permanent" aria-pressed="'+!travel+'">永久解锁</button><button data-shop="travel" aria-pressed="'+travel+'">下次爬塔'+(m.nextRun.length?' · '+m.nextRun.length:'')+'</button></div>'+
+   '<div class="shopTabs" role="group" aria-label="商品类型"><button data-shop="permanent" aria-pressed="'+!travel+'">永久解锁</button><button data-shop="travel" aria-pressed="'+travel+'">一次性道具'+(m.nextRun.length?' · '+m.nextRun.length:'')+'</button></div>'+
    (typeof message==='string'&&message?'<p class="flavor" role="status">'+message+'</p>':'')+(travel?supplies:permanent)+'<button class="minor" data-do="close">返回</button>';
   }
   function purchase(m,UNLOCKS,k){
@@ -48,7 +48,7 @@
    else if(life)m.max++;
    else m.unlocked.push(+k);
    if(supply)return ['「'+SUPPLIES[k][0]+'」已备好，下次新开爬塔自动使用。','travel'];
-   return [life?'下次爬塔将带着 '+m.max+' 条命出发。':'「'+skills[k][0]+'」已加入爬塔奖励池。','permanent'];
+   return [life?'新开爬塔时将带着 '+m.max+' 条命出发。':'「'+skills[k][0]+'」已加入爬塔奖励池。','permanent'];
   }
   function startRun(g,max,shuffle){
    const r=g.run;

@@ -6,7 +6,7 @@ if(window===window.top && !new URLSearchParams(location.search).has('standalone'
  location.replace('./index.html'+location.search+'#go'+route);
 }
 </script>
-<meta name="theme-color"  content="#091e20"><title>技能围棋 · 提子为王 | 松月棋社 v6.2</title>
+<meta name="theme-color"  content="#091e20"><title>技能围棋 · 提子为王 | 松月棋社 v6.4</title>
 <script defer src="./assets/boss.js?v=602"></script>
 <link rel="preload" as="image" href="./assets/faces-s.webp" media="(max-width:900px),(pointer:coarse) and (max-width:1200px)">
 <link rel="stylesheet" href="./board-v3.css?v=570"><style>body{--jade:#86e6d9}
@@ -195,16 +195,18 @@ button{-webkit-tap-highlight-color:transparent}
 <script defer src="./config.js"></script>
 <script defer src="./cloud-core.js?v=500"></script>
 <script defer src="./cloud.js?v=500"></script>
-<script defer src="./assets/visual.js"></script>
+<script defer src="./assets/visual.js?v=640"></script>
 <script defer src="./assets/ink.js?v=610"></script>
-<script defer src="./assets/tower-relics.js?v=570"></script>
+<script defer src="./assets/tower-relics.js?v=640"></script>
 <script defer src="./assets/online-undo.js?v=570"></script>
-<script defer src="./assets/stone-table.js?v=620"></script>
-<script defer src="./assets/go-v4.js?v=620"></script>
+<script defer src="./assets/stone-audio.js?v=640"></script>
+<script defer src="./assets/stone-motion.js?v=640"></script>
+<script defer src="./assets/stone-table.js?v=640"></script>
+<script defer src="./assets/go-v4.js?v=640"></script>
 <script defer src="./playlist.js"></script>
-<script defer src="./music.js?v=620"></script>
+<script defer src="./music.js?v=640"></script>
 <link rel="stylesheet" href="./v4.css?v=570">
-<link rel="stylesheet" href="./assets/ink.css">
+<link rel="stylesheet" href="./assets/ink.css?v=640">
 <style>
 #wood #stoneStage{position:absolute;pointer-events:none;box-shadow:none;background:transparent}
 #wood #stoneStage[hidden]{display:none}
@@ -230,7 +232,7 @@ button{-webkit-tap-highlight-color:transparent}
 <div id="musicSettings" hidden><strong id="musicState">烟花巷</strong><div class="songs"><button type="button" id="song0">烟花巷</button><button type="button" id="song1">松间月</button></div><select id="myMusic" aria-label="播放曲目"></select><div class="fileButtons"><button type="button" id="addMusic">＋ 导入音乐</button><button type="button" id="delMusic" hidden>移除</button></div><input id="songFiles" type="file" multiple accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac" hidden><small id="musicNote" role="status">只保存在本机浏览器。</small><label for="songSeek">播放进度 <output id="songTime" for="songSeek">0:00 / --:--</output></label><input type="range" id="songSeek" min="0" max="1" step="0.1" value="0" disabled><label for="musicVolume">音乐音量 <output id="musicReading" for="musicVolume">80%</output></label><input type="range" id="musicVolume" min="1" max="100" value="80"></div>
 </div><button id="sound"></button></nav>
 </div></header>
-<div id="cBar"><button id="visualSwitch" role="switch" aria-label="增强特效" aria-checked="true" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3Q10 12 18 13Q10 14 9 23Q8 14 0 13Q8 12 9 3M18 0Q19 5 24 6Q19 7 18 12Q17 7 12 6Q17 5 18 0M20 15L21 18L24 19L21 20L20 23L19 20L16 19L19 18Z"/></svg>特效<i aria-hidden="true"></i><span id="visualState">开</span></button><button id="cloudChip" type="button" title="存档与同步"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 18H6A5 5 0 0 1 5.6 8a6.8 6.8 0 0 1 13.1 1.1A4.5 4.5 0 0 1 18 18h-1M12 21V10m-4 4 4-4 4 4"/></svg><span>存档与同步</span></button></div>
+<div id="cBar"><button id="visualSwitch" role="switch" aria-label="增强特效" aria-checked="true" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3Q10 12 18 13Q10 14 9 23Q8 14 0 13Q8 12 9 3M18 0Q19 5 24 6Q19 7 18 12Q17 7 12 6Q17 5 18 0M20 15L21 18L24 19L21 20L20 23L19 20L16 19L19 18Z"/></svg>特效<i aria-hidden="true"></i><span id="visualState">开</span></button><button id="motionSwitch" type="button" aria-pressed="false" hidden>开启体感</button><button id="cloudChip" type="button" title="存档与同步"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 18H6A5 5 0 0 1 5.6 8a6.8 6.8 0 0 1 13.1 1.1A4.5 4.5 0 0 1 18 18h-1M12 21V10m-4 4 4-4 4 4"/></svg><span>存档与同步</span></button></div>
 <section id="hall" hidden></section><section id="route" hidden></section><main id="game" hidden>
 <section id="stage" class="line"></section>
 <section id="wood"><canvas id="stoneStage" width="1" height="1" aria-hidden="true" hidden></canvas><canvas id="board" width="1" height="1" tabindex="0" aria-label="围棋棋盘，触屏点一次预览，再点同一交叉点确认。也可用方向键移动、回车落子"></canvas><canvas id="inkLayer" width="1" height="1" aria-hidden="true" hidden></canvas><div id="tapLabel" role="status" aria-live="polite" hidden></div><div id="fx"></div><button type="button" id="spellNotice" aria-live="assertive" title="关闭技能提示" hidden></button></section>

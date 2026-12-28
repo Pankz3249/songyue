@@ -409,12 +409,12 @@
   $('switchTitle').textContent=caption;
   const token=/^(room|direct)=/.test(invite||'')?'#'+invite:online?'#online':'';
   if(invite)history.replaceState(history.state,'',location.pathname+location.search+'#'+route);
-  const page=extra?.page||'./'+kind+'.html',version=extra?.version||'620';
+  const page=extra?.page||'./'+kind+'.html',version=extra?.version||'640';
   direct.href=page+'?standalone=1&v='+version+token;direct.hidden=true;
   frame=document.createElement('iframe');
   const panel=frame;
   frame.id='gamePage';frame.style.visibility='hidden';
-  frame.title=caption;frame.allow='autoplay; clipboard-write';if(local)frame.name='songyue-local';
+  frame.title=caption;frame.allow='autoplay; clipboard-write'+(extra?'':'; accelerometer; gyroscope');if(local)frame.name='songyue-local';
   frame.src=page+(local?'':'?v='+version)+token;
   frame.addEventListener('load',()=>{
    if(frame!==panel||cover.hidden)return;
