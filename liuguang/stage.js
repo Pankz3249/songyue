@@ -10,6 +10,8 @@ uniform vec4 camera; // 视口宽高、焦距、主点纵坐标
 uniform vec4 pose;   // 屏幕中心、牌宽、相机方向偏移
 uniform vec4 angles; // 翻转、俯仰、桌面转角、挠度
 uniform vec4 paper;  // 厚度、衬纸层数、可用亮度、选中
+uniform vec4 body;
+uniform vec4 swing;
 uniform highp int mode;
 out vec2 uv;
 out vec3 pos;
@@ -34,34 +36,58 @@ void main(){
   gl_Position=vec4(pixel/camera.xy*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
   return;
  }
- if(mode==3){
-  // Curved front of a seated character. Geometry is skinned about the neck,
-  // sternum and shoulder; the printed surface supplies the small portrait details.
-  vec2 p=a.xy;
-  vec2 h=(p-vec2(paper.x,.242))/vec2(.201,.233);
-  float head=sqrt(max(0.,1.-dot(h,h)));
-  float nose=.029*exp(-90.*dot(h-vec2(.12,.37),h-vec2(.12,.37)));
-  vec2 b=(p-vec2(.50,.89))/vec2(.449,.451);
-  float jacket=.162*sqrt(max(0.,1.-dot(b,b)));
-  vec2 sleeve=(p-vec2(paper.y,.763))/vec2(.177,.248);
+ if(mode==3||mode==8){
+  // A closed bust in local space, +z toward the lens. Joint weights use bind coordinates.
+  bool pendant=mode==8;
+  vec2 p=pendant?swing.zw:a.xy;
+  vec2 h=(p-vec2(paper.x,.242))/vec2(.194,.233);
+  float jaw=smoothstep(.30,.46,p.y);
+  h.x*=1.+jaw*.35;
+  float cranium=.171*sqrt(max(0.,1.-dot(h,h)));
+  vec2 ridge=h-vec2(paper.x>.53?.224:.077,.302);
+  float nose=.034*exp(-dot(ridge*vec2(9.,5.),ridge*vec2(9.,5.)));
+  vec2 b=(p-vec2(.50,.87))/vec2(.448,.43);
+  float jacket=.188*sqrt(max(0.,1.-dot(b,b)));
+  vec2 sleeve=(p-vec2(paper.y,.756))/vec2(.184,.256);
   float arm=sqrt(max(0.,1.-dot(sleeve,sleeve)));
-  float elbow=1.-smoothstep(.01,.68,length((p-vec2(paper.y,.8))*vec2(1.,1.13)));
-  float collar=(1.-smoothstep(.385,.565,p.y));
-  float z=max(jacket,head*.159+nose)+.108*arm;
-  vec3 q=vec3(p-.5,z);
-  vec3 neck=vec3(paper.x-.5,-.075,.016);
+  float collar=1.-smoothstep(.385,.579,p.y);
+  float elbow=(1.-smoothstep(.1,.435,length((p-vec2(paper.y,.767))*vec2(1.,.89))))*(1.-collar);
+  float wrist=elbow*(1.-smoothstep(.024,.216,length(p-vec2(paper.y,.714))));
+  float lengthHair=smoothstep(.39,.88,p.y)*(1.-smoothstep(.225,.421,abs(p.x-paper.x)));
+  float tip=lengthHair*smoothstep(.103,.244,abs(p.x-paper.x))*(1.-elbow);
+  float core=max(jacket,cranium);
+  float z=a.z>0.?core+nose+.102*arm+.092*elbow:-.82*core-.043*arm-.035;
+  vec3 q=vec3(p-.5,pendant?.181:z);
+  vec3 neck=vec3(paper.x-.5,-.081,.016);
   q-=neck;
   q.xz=turn(angles.x*collar)*q.xz;
   q.yz=turn(angles.y*collar)*q.yz;
   q.xy=turn(angles.z*collar)*q.xy;q+=neck;
-  vec3 pivot=vec3(paper.y-.5,.046,0.);
-  q-=pivot;q.yz=turn(angles.w*elbow*(1.-collar))*q.yz;q+=pivot;
-  q.y+=paper.z*(.5-q.y);
-  q.x+=paper.w*(.5-q.y);
-  vec2 pixel=pose.xy+vec2(q.x*pose.z,q.y*pose.w)/(1.-.105*q.z);
-  pos=vec3(pixel,q.z*pose.w);uv=a.xy;
+  q.x+=tip*body.w*.216;
+  q.z+=tip*body.w*.087;
+  vec3 grip=vec3(paper.y-.5,.255,.193);
+  q-=grip;q.yz=turn(body.z*wrist)*q.yz;q+=grip;
+  vec3 pivot=vec3(sign(paper.y-.5)*.181,.046,.029);
+  q-=pivot;
+  q.yz=turn(angles.w*elbow)*q.yz;
+  q.xz=turn(sign(paper.y-.5)*angles.w*.33*elbow)*q.xz;
+  q+=pivot;
+  q.y-=.492;
+  q.yz=turn(-body.x)*q.yz;
+  q.xz=turn(body.y)*q.xz;
+  q.xy=turn(body.y*.31)*q.xy;
+  q.y+=.492;
+  if(pendant){
+   vec3 bob=a;
+   bob.xy=turn(swing.x)*bob.xy;
+   bob.yz=turn(swing.y)*bob.yz;
+   q+=bob;
+  }
+  float d=1.-.142*q.z;
+  vec2 pixel=pose.xy+vec2(q.x*pose.z,q.y*pose.w)/d;
+  pos=vec3(pixel,q.z*pose.w);uv=p;
   normal=vec3(0.,0.,1.);
-  gl_Position=vec4(pixel/camera.xy*vec2(2.,-2.)+vec2(-1.,1.),-.65*q.z,1.);
+  gl_Position=vec4((pixel/camera.xy*vec2(2.,-2.)+vec2(-1.,1.))*d,-.65*q.z,d);
   return;
  }
  if(mode>=4){
@@ -100,6 +126,8 @@ in vec3 normal;
 in float layer;
 flat in float side;
 uniform sampler2D paint;
+uniform sampler2D previousPose;
+uniform vec4 previousTile;
 uniform sampler2D reversePrint;
 uniform sampler2D sky;
 uniform vec4 angles;
@@ -146,8 +174,24 @@ void main(){
   vec4 art=textureLod(paint,tile.xy+clamp(reflected,.01,.99)*tile.zw,3.45);
   colour=vec4(art.rgb*vec3(.76,.83,.97),art.a*.29*fade*smoothstep(.055,.66,uv.y));return;
  }
+ if(mode==8){
+  vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
+  if(n.z<0.)n=-n;
+  vec3 v=vec3(0,0,1);
+  vec3 l=normalize(vec3(-.72,-.61,.64));
+  float fresnel=pow(1.-abs(n.z),2.);
+  vec3 metal=side>4.?vec3(.15,.69,.72):vec3(1.,.708,.305);
+  vec3 stone=metal*(.41+.68*max(0.,dot(l,n))+.36*fresnel);
+  stone+=vec3(.98,.96,.82)*pow(max(0.,dot(n,normalize(l+v))),17.)*1.6;
+  colour=vec4(stone,1.);return;
+ }
  if(mode==3){
   vec4 art=texture(paint,tile.xy+uv*tile.zw);
+  if(paper.z<.999){
+   vec4 old=texture(previousPose,previousTile.xy+uv*previousTile.zw);
+   vec4 blend=mix(vec4(old.rgb*old.a,old.a),vec4(art.rgb*art.a,art.a),paper.z);
+   art=vec4(blend.rgb/max(.001,blend.a),blend.a);
+  }
   vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
   if(art.a<.08)discard;
   if(n.z<0.)n=-n;
@@ -156,6 +200,7 @@ void main(){
   vec3 b=art.rgb*(vec3(.963,.984,1.014)+vec3(.116,.072,.028)*warm);
   b+=shine*vec3(.12,.076,.034)*warm;
   b*=1.-.28*smoothstep(.69,1.,uv.y);
+  if(side<0.)b*=.42;
   colour=vec4(b,art.a);return;
  }
  if(mode>=4){
@@ -322,7 +367,18 @@ function mesh(){
    if(v<ny&&u<nx)q(a,a+1,a+nx+2,a+nx+1)
   }
  }
- batch('figure',()=>grid(78,88,(x,y)=>[x,y,0,0]));
+ batch('figure',()=>{
+  // Closed rings around the vertical torso axis with extra samples at the silhouette.
+  grid(192,110,(u,v)=>[.5-.5*cos(u*2*PI),v,sin(u*2*PI)>=0?1:-1,u<=.5?1:-1]);
+  for(const y of [0,1])grid(96,1,(u,v)=>[.5-.5*cos(u*PI),y,2*v-1,1])
+ });
+ batch('pendant',()=>{
+  const metal=[[.001,-.008],[.010,0],[.006,.008],[.0023,.009],[.0023,.043],[.006,.051],[.0025,.056]];
+  const jewel=[[.001,.051],[.011,.071],[.009,.079],[.001,.086]];
+  for(const shape of [metal,jewel])grid(10,shape.length-1,(u,v,i,j)=>{
+   const [r,y]=shape[j];return [r*cos(2*PI*u),y,r*sin(2*PI*u),shape===metal?4:5]
+  })
+ });
  batch('desk',()=>{
   const profile=[[0,0],[.25,0],[.79,0],[.813,.001],[.824,.007],[.84,.012],[.854,.01],[.87,.013],[.91,.01],[.971,.017],[.982,.022],[.99,.021],[1,.01],[1,-.027],[.994,-.041],[.986,-.055],[.936,-.066],[.922,-.133],[.942,-.15],[.942,-.18],[.91,-.197]];
   grid(180,profile.length-1,(u,v,i,j)=>{const [r,y]=profile[j];return [r*cos(u*2*PI),y,r*sin(u*2*PI),1]})
@@ -353,6 +409,69 @@ function mesh(){
  q(quad,quad+1,quad+2,quad+3);
  return {ranges,cards,v:new Float32Array(data),i:new Uint16Array(ix)}
 }
+// 每个座位保存独立的角度、角速度和剩余时间。动画结束时关节仍会继续减速。
+const rigs=new WeakMap();
+const limit=(x,a,b)=>min(b,max(a,x));
+function ramp(x,a,b){
+ const q=limit((x-a)/(b-a),0,1);return q*q*q*(q*(6*q-15)+10)
+}
+const pulse=(p,on,peak,hold,end)=>ramp(p,on,peak)*(1-ramp(p,hold,end));
+function poseFrame(model,pose){
+ const extra=model>=3,index=extra?8:pose>=2?9:7,col=extra?model-3:model,row=pose%2;
+ const cols=extra?4:3,top=extra?(row?.505:0):(row?.5:0),bh=extra?.491:.492;
+ const grip=extra?(col===3?.792:.741):pose===3?[.418,.40,.281][model]:[.792,.712,.265][model];
+ const pin=model===1?[[.381,.301],[.365,.344],[.361,.296],[.37,.319]][pose]:
+  model===2?[[.687,.259],[.652,.271],[.679,.269],[.708,.285]][pose]:[0,0];
+ return {index,tile:[(col+.005)/cols,top+.002,.99/cols,bh],pose,grip,pin}
+}
+function motion(s,t,slot,model,f,beat,pose,role,surprise,happy){
+ let group=rigs.get(s);
+ if(!group)rigs.set(s,group=[]);
+ const rest=poseFrame(model,0),key=s.view+'_'+model+'_'+s.g.players.length;
+ const still={angles:[0,0,0,0],body:[0,0,0,0],swing:[0,0,0,0],from:rest,to:rest,mix:1};
+ if(!s.fxOn){group[slot]=null;return still}
+ let r=group[slot];
+ if(!r||r.key!==key||t<r.t||t-r.t>350){
+  group[slot]=r={key,t,remain:0,x:new Float64Array(10),v:new Float64Array(10),from:rest,to:rest,changed:t-160}
+ }
+ if(r.to.pose!==pose){r.from=r.to;r.to=poseFrame(model,pose);r.changed=t}
+ const dt=1/120,{x,v}=r;
+ r.remain+=min(.1,(t-r.t)/1000);r.t=t;
+ const p=s.fx?.progress||0,event=s.fx?.ev,active=event?.kind==='play';
+ const speed=1/(s.fx?.duration||(event?.got?.length?820:650));
+ const freq=[15.5,17,16,18,23,26,29,12.5,17,13.5];
+ const damp=[.83,.82,.7,.73,.76,.72,.67,.48,.31,.42];
+ // Backward Euler on the damped velocity, with a fixed tick for slow displays.
+ function joint(j,goal){
+  const w=freq[j]*(1+.021*(model%4));
+  v[j]=(v[j]+w*w*dt*(goal-x[j]))/(1+2*dt*damp[j]*w+dt*dt*w*w);
+  x[j]+=dt*v[j]
+ }
+ while(r.remain>=dt-1e-9){
+  r.remain-=dt;
+  const sec=(t-r.remain*1000)/1000;
+  const u=max(0,p-r.remain*1000*speed);
+  const breath=sin(sec*(1.76+.053*model)+2.21*slot);
+  const release=role?pulse(u,.076,.294,.451,.77)-.22*pulse(u,0,.08,.105,.19):0;
+  const recoil=surprise?pulse(u,.26+beat*.016,.48+beat*.016,.613,.93):0;
+  const laugh=happy?pulse(u,.27,.477,.63,.94):0;
+  const follow=active?pulse(u,.09,.32,.47,.89):0;
+  const direction=f===0?(slot%2?1:-1):-Math.sign(f);
+  joint(0,.121*release-.107*recoil-.039*laugh+.009*breath);
+  joint(1,-f*.089*release+direction*.044*follow-.018*breath);
+  joint(2,.134*release-.151*recoil-.103*laugh+.021*breath-.024*v[0]);
+  joint(3,-f*.061+direction*.097*follow+.019*breath-.032*v[1]);
+  joint(4,direction*(.072*release-.12*recoil+.086*laugh)+.013*breath);
+  joint(5,.52*release+.104*recoil+.18*laugh+.021*breath-.029*v[0]);
+  joint(6,-.24*release+.089*recoil+.013*breath-.031*v[5]);
+  // The roots follow the head. Tips trail behind and swing through equilibrium.
+  joint(7,limit(-.102*v[4]+.089*v[3]-.08*v[1],-.36,.36));
+  joint(8,limit(-.22*v[4]-.145*v[1]+.131*v[3],-.54,.54));
+  joint(9,limit(-.184*v[2]-.103*v[0],-.39,.39));
+ }
+ return {angles:[x[3],x[2],x[4],x[5]],body:[x[0],x[1],x[6],x[7]],swing:[x[8],x[9],0,0],
+  from:r.from,to:r.to,mix:ramp(t-r.changed,0,91)}
+}
 function layout(w,h,s,t){
  const g=s.fx?.before||s.g,n=g?g.players.length-1:0;
  const portrait=w/h<1.09,compact=w<625;
@@ -374,9 +493,12 @@ function layout(w,h,s,t){
    (n<2||((j+g.steps)%n===0||n>4&&(j+g.steps)%n===3))&&progress>.29+beat*.034;
   let pose=role&&progress<.73?3:surprise&&progress>.232+beat*.029?2:happy&&progress<.88+beat*.014?1:0;
   if(extra&&pose>1)pose=role?1:0;
-  const index=extra?8:pose>=2?9:7,col=extra?model-3:model,row=pose%2;
-  const cols=extra?4:3,top=extra?(row?.505:0):(row?.5:0),bh=extra?.491:.492;
-  const tile=[(col+.005)/cols,top+.002,.99/cols,bh];
+  if(role&&progress<.085)pose=0;
+  const rig=motion(s,t,slot,model,f,beat,pose,role,surprise,happy);
+  const {angles,body,from,to,mix,swing}=rig;
+  const {index,tile}=to;
+  const interpolate=(a,b)=>a+(b-a)*mix;
+  for(let i=0;i<2;i++)swing[i+2]=interpolate(from.pin[i],to.pin[i]);
   const x=w*.5+f*w*(n===2?.237:n===3?.316:n===4?.351:n<=5?.382:.416);
   const nx=abs(x-w*.5)/width;
   // Solve the far intersection of the projected tabletop at this seat.
@@ -384,18 +506,13 @@ function layout(w,h,s,t){
   const edge=cy+z*ry/(1-.302*z);
   const span=n<=2?.355:n===3?.287:n===4?.265:(compact?1.235:1.074)/n;
   const size=min(h*(portrait?.248:.299)*(1+.135*abs(f)),w*span);
-  const oscill=s.fxOn?sin(t*.002+j*2.7):0;
-  const anim=s.fxOn&&ev?sin(progress*PI):0;
-  const reach=role?anim:surprise?-anim*.54:happy?anim*.39:ev?.kind==='play'?anim*.145:0;
   const pad=size*(n<4?.143:compact?.015:.081);
   const y=edge-size*.5+pad-(compact&&n>4?7:0);
   const hx=[.553,.467,.477,.526,.491,.489,.50][model];
-  const px=extra?(col===3?.792:.741):pose===3?[.418,.40,.281][model]:[.792,.712,.265][model];
-  const roll=(surprise?.117:role?-.08:.023+beat*.004)*anim+.012*oscill;
-  const angles=[-.054*f+.036*oscill,reach*.156+oscill*.021,roll,reach*.67+.053*oscill];
-  const paper=[hx,px,oscill*.009+reach*.019,-f*reach*.041];
+  const px=interpolate(from.grip,to.grip);
+  const paper=[hx,px,mix,model];
   const base=namesafe(g.players[slot]);
-  seats.push({x,y,w:size,slot,edge,tile,index,pose,model,angles,paper,name:base})
+  seats.push({x,y,w:size,slot,edge,tile,index,pose,model,angles,paper,body,swing,from,name:base})
  }
  let wave=t*.000092*(g?g.dir:1);
  if(ev?.kind==='play'&&L.rank(ev.id)===11)wave+=g.dir*.75*sin(PI*s.fx.progress);
@@ -422,14 +539,14 @@ function studio(canvas,images,failed){
   gl.linkProgram(p);
   if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
   gl.useProgram(p);
-  const u={};for(const id of ['pose','angles','paper','tile','lamp','mode','camera','paint','reversePrint','sky'])u[id]=gl.getUniformLocation(p,id);
+  const u={};for(const id of ['pose','angles','paper','tile','lamp','mode','camera','paint','reversePrint','sky','swing','body','previousPose','previousTile'])u[id]=gl.getUniformLocation(p,id);
   const geometry=mesh();
   for(const [target,data] of [[gl.ARRAY_BUFFER,geometry.v],[gl.ELEMENT_ARRAY_BUFFER,geometry.i]]){
    gl.bindBuffer(target,watch(gl.createBuffer(),'deleteBuffer'));gl.bufferData(target,data,gl.STATIC_DRAW)
   }
   gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);
   gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0);gl.vertexAttribPointer(1,1,gl.FLOAT,false,16,12);
-  gl.uniform1i(u.paint,0);gl.uniform1i(u.reversePrint,1);gl.uniform1i(u.sky,2);
+  gl.uniform1i(u.paint,0);gl.uniform1i(u.reversePrint,1);gl.uniform1i(u.sky,2);gl.uniform1i(u.previousPose,3);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
   const tex=images.map(img=>{
    const t=watch(gl.createTexture(),'deleteTexture');gl.bindTexture(gl.TEXTURE_2D,t);
@@ -440,6 +557,7 @@ function studio(canvas,images,failed){
    gl.generateMipmap(gl.TEXTURE_2D);return t
   });
   if(gl.getError()!==gl.NO_ERROR)throw Error('Texture initialization failed');
+  gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,tex[7]);
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,tex[5]);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tex[4]);gl.activeTexture(gl.TEXTURE0);
   const count=geometry.cards;
@@ -471,12 +589,17 @@ function studio(canvas,images,failed){
    if(w/h>1.18)draw(6,'floor');
    if(w/h<1.18)uniform('pose',w*.5,a.cy,a.rx,a.ry*.84);
    draw(5,'balcony');
-   gl.disable(gl.DEPTH_TEST);
+   gl.depthRange(.565,.704);
    for(const v of a.seats){
+    gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,tex[v.from.index]);
+    gl.activeTexture(gl.TEXTURE0);
+    uniform('previousTile',...v.from.tile);
+    uniform('swing',...v.swing);uniform('body',...v.body);
     gl.bindTexture(gl.TEXTURE_2D,tex[v.index]);
     uniform('tile',...v.tile);
     uniform('pose',v.x,v.y,v.w,v.w);
-    uniform('paper',...v.paper);uniform('angles',...v.angles);draw(3,'figure')
+    uniform('paper',...v.paper);uniform('angles',...v.angles);draw(3,'figure');
+    if(v.model===1||v.model===2)draw(8,'pendant')
    }
    tablePose();gl.enable(gl.DEPTH_TEST);gl.depthRange(.21,.55);
    gl.bindTexture(gl.TEXTURE_2D,tex[10]);uniform('angles',a.dir,a.phase,a.spread,a.seats.length);

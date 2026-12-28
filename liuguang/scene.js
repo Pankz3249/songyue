@@ -114,24 +114,17 @@ function render(c,W,H,images,s,t,world){
    const m=L.viewRoom(W,H),img=images[m.index];
    c.drawImage(img,m.x*img.width,m.y*img.height,m.w*img.width,m.h*img.height,0,0,W,H);
    const a=L.theater(W,H,s,0);
-   const lip=a.cy-a.ry*.54;
-   c.fillStyle=lin(0,lip,0,H,'#bc9979','#463b51','#201d37');c.fillRect(0,lip,W,H-lip);
-   ellipse(mid,lip+H*.05,W*.56,H*.124,null,'#ffc886',6);
+   const ww=a.rx/.473,hh=a.ry/.232;
+   const rh=W/H<1.09?hh*.84:hh;
+   c.drawImage(images[11],mid-ww/2,a.cy-rh*.508,ww,rh);
    for(const v of a.seats){
     const [u,b,w,h]=v.tile,p=images[v.index];
     c.drawImage(p,u*p.width,b*p.height,w*p.width,h*p.height,v.x-v.w/2,v.y-v.w/2,v.w,v.w);
    }
-   const width=a.rx*1.049,height=a.ry*1.102,center=a.far+height;
-   ellipse(mid,center+H*.041,width,height,'#3c2330','#dc9d5e',6);
-   c.save();ellipse(mid,center,width,height);c.clip();
-   c.drawImage(images[10],mid-width,center-height,2*width,2*height);
-   c.globalAlpha=.22;c.drawImage(img,mid-width,center-height,2*width,2*height);
-   c.globalAlpha=1;
-   if(g){
-    c.shadowColor='#f9a441';c.shadowBlur=12;
-    ellipse(mid,a.cy,a.rx*.433,a.ry*.434,null,'#ffde88',3);
-    c.shadowColor='transparent'
-   }
+   // Pre-rendered using the live table's camera. Trim only the transparent upper margin.
+   c.save();c.translate(mid,a.cy);
+   if(g?.dir<0)c.scale(-1,1);
+   c.drawImage(images[10],-ww/2,hh*(550/1944-.508),ww,hh*(1394/1944));
    c.restore()
   }
   c.fillStyle=lin(0,0,0,navH*1.6,'#030a0ed4','#05090d4a','#030b0d00');
@@ -378,19 +371,19 @@ function render(c,W,H,images,s,t,world){
    for(let i=0;i<2;i++){
     const q=i?'high':'low',active=!!world===!!i,yy=y+75+i*99;
     const caption=i?'高配  ·  实时 3D':'低配  ·  静态画面';
-    const note=i?'弯曲纸牌、动态投影、灯光和翻牌':'保留桌景和牌面，操作时才重绘';
+    const note=i?'立体牌桌、惯性动作、动态光影':'高清桌面与牌面，关闭连续动画';
     rect(x+21,yy,w-42,87,13,active?'#594936':hover===q?'#284a3c':'#131c31e6',active?gold:'#809789',active?1.6:1);
     text(caption,x+39,yy+26,18,active?gold:white,700,'left',fonts);
     if(active)text('当前',z-39,yy+26,13,gold,600,'right');
     text(note,x+39,yy+58,14,'#e0ece2',400,'left',sans,w-78);
     hit(q,x+21,yy,w-42,87,caption+'，'+note)
    }
-   text('高配渲染分辨率',x+24,y+294,14,white,600,'left');
+   text('渲染分辨率',x+24,y+294,14,white,600,'left');
    text(s.pixels||'',z-24,y+294,14,gold,600,'right');
-   const tab=(w-60)/4;
-   ['auto','1080','1440','2160'].forEach((r,j)=>btn('res-'+r,['自动','1080p','2K','4K'][j],x+21+j*(tab+6),y+316,tab,41,(s.resolution||'auto')===r?'on':'',14));
+   const tab=(w-66)/5;
+   ['auto','720','1080','1440','2160'].forEach((r,j)=>btn('res-'+r,['自动','720p','1080p','2K','4K'][j],x+21+j*(tab+6),y+316,tab,41,(s.resolution||'auto')===r?'on':'',w<380?12:14));
    text('2K 对应 1440p  ·  4K 对应 2160p',mid,y+379,13,dim);
-   text(s.loading?'正在载入高清贴图…':s.reason||(world?'按窗口比例适配，卡顿时可降低分辨率':'选择「高配」后启用上方分辨率'),mid,Y-35,14,dim,500,'center',sans,w-40);
+   text(s.loading?'正在载入高清贴图…':s.reason||(world?'按窗口比例适配，卡顿时可降低分辨率':'静态档也可选 4K，空闲时无需重绘'),mid,Y-35,14,dim,500,'center',sans,w-40);
   }else if(rules){
    const lines=[
     ['接牌','每人 6 张。同花色、同数字或同功能都能接。','先出完手牌的人获胜，剩 1 张时自动提醒。'],

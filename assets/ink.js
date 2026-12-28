@@ -792,7 +792,7 @@ function play(e){
   const size=min(mobile?836:1140,Math.ceil(w*min(2,window.devicePixelRatio||1)));
   if(size!==layer.width||!c){layer.width=layer.height=size;c=layer.getContext('2d')}
   if(!c)return 0;
-  Object.assign(layer.style,{left:(board.offsetLeft||0)+'px',top:(board.offsetTop||0)+'px',width:w+'px',height:w+'px'});
+  Object.assign(layer.style,{left:(board.offsetLeft||0)+'px',top:(board.offsetTop||0)+'px',width:w+'px',height:(board.clientHeight||w)+'px'});
   e.keys=[...new Set([...e.points,...e.last])];
   if(!e.go&&[8,9,26,27,29].includes(e.i))e.keys=[];
   e.A=e.keys.length?e.center(e.keys[0]):[600,600];

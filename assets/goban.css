@@ -1,0 +1,21 @@
+#goOpt{display:inline-flex;align-items:center;gap:5px;border-radius:19px;border:1px solid #dabc837d;background:#0a292aeb;padding:1px 8px;height:34px;max-width:96vw}
+#goOpt select{letter-spacing:.02em;font-size:13px;border:0;cursor:pointer;padding:3px;background:transparent;color:#ffdfa2;font-family:inherit}
+#goOpt option{background:#0f2b2d;color:#ffedbe}
+#goQuality{color:#b6d8d3;font-size:11px;white-space:nowrap}
+#goSurface{display:none}
+body:is([data-goban="garden"],[data-goban="top"]) #game #wood{padding:0;isolation:isolate;overflow:hidden;border:1px solid #c69a62;background:#372317;box-shadow:0 10px 30px #040d13a6}
+body:is([data-goban="garden"],[data-goban="top"]) #wood :is(#goSurface,#board){display:block;position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;box-shadow:none;border:none;border-radius:0;background:transparent}
+#game #wood #goSurface{pointer-events:none}
+#goOpt:has(#goQuality:empty) #goQuality{display:none}
+@media(min-width:1001px),(min-width:901px) and (min-height:521px){
+ body:is([data-goban="garden"],[data-goban="top"]) #game{
+  --area:min(calc(96vw - var(--rail) - var(--gap)),clamp(486px,calc(100svh - 255px),1800px));
+  --sceneW:min(calc(96vw - var(--rail) - var(--gap)),calc(var(--area) * 1.64));
+  grid-template-columns:var(--sceneW) var(--rail);grid-template-rows:44px 82px calc(var(--area) - 96px) 54px;row-gap:14px;width:max-content;margin-top:12px
+ }
+ body[data-goban="top"] #game{grid-template-columns:var(--area) var(--rail)}
+ body:is([data-goban="garden"],[data-goban="top"]) #game #wood{height:var(--area);aspect-ratio:auto}
+}
+@media(max-width:900px){
+ #goOpt{height:31px;padding:0 4px;gap:0}#goOpt select{font-size:12px}#goQuality{display:none}
+}

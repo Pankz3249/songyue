@@ -31,7 +31,7 @@ function restore(){
   if(Number.isInteger(cfg?.n)&&cfg.n>=2&&cfg.n<=8&&Number.isInteger(cfg.h)&&cfg.h>=1&&cfg.h<=cfg.n){
    s.config={n:cfg.n,h:cfg.h,fast:!!cfg.fast,simple:cfg.simple!==false}
   }
-  if(['auto','1080','1440','2160'].includes(data.resolution))s.resolution=data.resolution;
+  if(['auto','720','1080','1440','2160'].includes(data.resolution))s.resolution=data.resolution;
   if(['high','low'].includes(data.quality)){
    quality=data.quality;use3D=quality==='high'
   }else if(data.fxOn===false)use3D=false;
@@ -45,9 +45,9 @@ function measure(){
  const scale=Math.max(360/w,500/h,Math.min(1,1440/w,1060/h));
  const ratio=w/h;
  const native=window.devicePixelRatio||1;
- const scale3=s.resolution==='auto'?Math.max(native,Math.min(1.38,1792/Math.max(w,h))):
+ const scale3=s.resolution==='auto'?Math.max(native,Math.min(1.45,1920/Math.max(w,h))):
    Math.min(Number(s.resolution)/Math.min(w,h),Number(s.resolution)*16/9/Math.max(w,h));
- const dpr=world?Math.min(scale3,Math.sqrt(8294400/(w*h)),4096/Math.max(w,h)):Math.min(native,1.55,Math.sqrt(2073600/(w*h)));
+ const dpr=Math.min(scale3,Math.sqrt(8294400/(w*h)),4096/Math.max(w,h));
  W=w*scale;H=h*scale;
  canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));
  s.pixels=canvas.width+' × '+canvas.height;
@@ -426,7 +426,7 @@ window.addEventListener('keydown',e=>{
 });
 function load(name,embedded=false){
  return new Promise((resolve,reject)=>{
-  const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=embedded?name:name+'.webp?v=600'
+  const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=embedded?name:name+'.webp?v=610'
  })
 }
 window.songyueBoss?.subscribe(covered=>{
@@ -437,7 +437,7 @@ window.songyueBoss?.subscribe(covered=>{
  }else if(s.online&&s.fx)incoming(-1)
 });
 restore();measure();
-Promise.all(['deck0','deck1','deck2','deck3','deck4','room','room-v','people','guests','reaction','stone'].map(n=>load(n))).then(imgs=>{
+Promise.all(['deck0','deck1','deck2','deck3','deck4','room','room-v','people','guests','reaction','stone','rail'].map(n=>load(n))).then(imgs=>{
  lightImages=images=imgs;paint();boot.remove();requestAnimationFrame(frame);if(use3D)highMode();if(net&&location.hash?.includes('join='))net.form()
 }).catch(()=>{
  boot.innerHTML='牌桌载入失败，请检查文件是否完整解压。<br><a href="./index.html">重试</a>　<a href="../index.html">返回棋社</a>'

@@ -942,7 +942,79 @@ const titleOf=g=>tower(g)?chapter(g.run)+' · '+towerName(g):MODES[g.mode][0];
 const botTurn=()=>vsAI(G)&&G.turn===2&&G.winner===null;
 const hpView=g=>'<span class="hp line" aria-label="剩余 '+g.run.hp+' 条命" title="剩余 '+g.run.hp+' 条命">'+repeat(g.run.max||3,k=>icon('heart',k<g.run.hp?'':'empty'))+'</span>';
 const boardSize=1200,offset=72;let space;
-const center=k=>[offset+col(k)*space,offset+row(k)*space];
+const scenery=window.SongGoban;
+const goSurface=$('goSurface'),lens=$('goLens'),resolution=$('goDetail');
+let view3=null,draw3=null,preferred='garden',detail='auto',glKey='',drop=null,prevOwner,prevLog,flyJob=0;
+const center=(k,floating=true)=>{
+ if(!view3)return [offset+col(k)*space,offset+row(k)*space];
+ const hoverDepth=G.b[k]?view3.radius*.53:0;
+ const height=hoverDepth+(floating?drop?.height[k]||0:0);
+ return view3.point(k,height).map(v=>v*boardSize)
+};
+function endDrop(){
+ cancelAnimationFrame(flyJob);flyJob=0;drop=null;glKey=''
+}
+function renderStones(board){
+ if(!view3)return;
+ if(prevOwner!==G&&drop)endDrop();
+ const last=G.log[0],now=performance.now();
+ if(prevOwner===G&&last&&prevLog!==last&&G.last.length&&activeFX()&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  const keys=G.last.filter(k=>board[k]);
+  if(keys.length)drop={start:now,keys,height:{}}
+ }
+ prevOwner=G;prevLog=last;
+ const key=board.join(',');
+ if(!drop&&glKey===key)return;
+ glKey=key;
+ if(drop){
+  const delta=now-drop.start;
+  if(delta>295+(drop.keys.length-1)*45||!activeFX())drop=null;
+  else{
+   drop.keys.forEach((k,j)=>drop.height[k]=scenery.lift(delta-j*45,view3.radius));
+   if(!flyJob)flyJob=requestAnimationFrame(()=>{flyJob=0;if(view==='game'&&view3)paint()})
+  }
+ }
+ draw3(view3,board,drop?.height)
+}
+function changeView(){
+ endDrop();window.inkFX?.stop(true);
+ surfaceSize=0;surfaceGrid=0;prevOwner=null;view3=null;
+ document.body.dataset.goban=draw3?preferred:'flat';
+ if(view==='game'){clearPreview();paint()}
+}
+function initGarden(){
+ if(!scenery||!goSurface||!lens||!resolution)return;
+ const k='songyue.go.view.61';
+ try{
+  const pref=JSON.parse(localStorage.getItem(k));
+  if(['garden','top','flat'].includes(pref?.view))preferred=pref.view;
+  if(['auto','1080','1440','2160'].includes(pref?.detail))detail=pref.detail
+ }catch{}
+ lens.value=preferred;resolution.value=detail;
+ let pending=false;
+ function fallback(){
+  pending=false;draw3=null;preferred='flat';lens.value=preferred;
+  changeView();$('goQuality').textContent='3D 不可用，已使用经典棋盘'
+ }
+ function load3(){
+  if(draw3||pending||preferred==='flat')return;
+  pending=true;
+  const photo=new Image();
+  photo.onload=()=>{
+   try{draw3=scenery.renderer(goSurface,photo,fallback);pending=false;changeView()}
+   catch(err){console.warn('Go 3D',err.message);fallback()}
+  };
+  photo.onerror=fallback;
+  photo.src=window.songGarden
+ }
+ lens.onchange=resolution.onchange=()=>{
+  preferred=lens.value;detail=resolution.value;
+  try{localStorage.setItem(k,JSON.stringify({view:preferred,detail}))}catch{}
+  changeView();load3()
+ };
+ load3()
+}
+
 // All game coordinates remain in the original 1200-unit space.
 // Allocate the physical buffers only when a match is actually visible.
 let backing=null, surfaceSize=0, surfaceGrid=0;
@@ -950,9 +1022,23 @@ const pieceSprites=[];
 function sizeBoard(){
  const rect=canvas.getBoundingClientRect();
  const w=rect.width||Math.min(640,window.innerWidth||640);
- const pixels=Math.min(boardSize,Math.max(640,Math.ceil(w*Math.max(1.6,Math.min(2.35,window.devicePixelRatio||1)))));
- if(pixels===surfaceSize&&surfaceGrid===N)return;
+ const h=rect.height||w,live=!!draw3&&preferred!=='flat';
+ const q=detail==='auto'?Math.max(1.5,window.devicePixelRatio||1):Math.min(Number(detail)/h,Number(detail)*16/9/w);
+ const factor=Math.min(q,Math.sqrt(8294400/(w*h)),4096/Math.max(w,h));
+ const pixels=Math.max(1,Math.round(w*factor)),rows=Math.max(1,Math.round(h*factor));
+ if(pixels===surfaceSize&&surfaceGrid===N&&canvas.height===rows)return;
+ endDrop();view3=live?scenery.camera(w/h,preferred,N):null;
+ if(scenery)$('goQuality').textContent=pixels+' × '+rows;
+ if(live){
+  if(backing){backing.width=backing.height=1;backing=null}
+  goSurface.width=canvas.width=pixels;goSurface.height=canvas.height=rows;
+  ctx=canvas.getContext('2d');ctx.setTransform(pixels/1200,0,0,rows/1200,0,0);
+  space=1200*view3.step*view3.pitchData[3]/view3.aspect;
+  surfaceSize=pixels;surfaceGrid=N;pieceSprites.length=0;
+  return
+ }
  surfaceSize=pixels;surfaceGrid=N;
+ if(draw3)goSurface.width=goSurface.height=1;
  if(!backing)backing=document.createElement('canvas');
  backing.width=backing.height=canvas.width=canvas.height=pixels;
  ctx=canvas.getContext('2d');
@@ -962,7 +1048,9 @@ function sizeBoard(){
 }
 function releaseBoard(){window.inkFX?.stop(true);
  cancelAI(true);
- if(!backing)return;
+ endDrop();view3=null;prevOwner=null;
+ if(draw3)goSurface.width=goSurface.height=1;
+ if(!backing){canvas.width=canvas.height=1;ctx=null;surfaceGrid=surfaceSize=0;return}
  canvas.width=canvas.height=backing.width=backing.height=1;
  backing=null;ctx=null;surfaceGrid=surfaceSize=0;pieceSprites.length=0;
 }
@@ -973,7 +1061,7 @@ window.addEventListener('resize',()=>{
  resizeTicket=requestAnimationFrame(()=>{
   resizeTicket=0;if(view!=='game')return;
   const old=surfaceSize;
-  sizeBoard();if(old!==surfaceSize){clearPreview();paint()}
+  sizeBoard();if(old!==surfaceSize||view3){clearPreview();paint()}
  });
 },{passive:true});
 function stoneBase(x,y,r,p){
@@ -1017,9 +1105,31 @@ function wood(){
   c.translate(12,12);c.scale(.59,.59);c.translate(-12,-12);c.lineWidth=4;c.strokeStyle='#794015c9';c.beginPath();c.moveTo(12,76);c.lineTo(26,76);c.lineTo(26,27);c.lineTo(46,27);c.lineTo(46,45);c.lineTo(36,45);c.lineTo(36,36);c.lineTo(76,36);c.lineTo(76,12);c.stroke();c.restore();
  }
 }
+// Keep edge coordinates legible on the 3D board without covering the outer stones.
+function engrave(){
+ const c=view3;
+ const font=Math.min(1200*.044*c.pitchData[3]/c.aspect,space*.306);
+ ctx.save();
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.font='600 '+font+'px Georgia,serif';ctx.fillStyle='#562a14ce';
+ for(let i=0;i<N;i++){
+  const d=i*c.step-.88;
+  for(const [x,z,txt] of [[d,.954,COLS[i]],[-.955,d,i+1]]){
+   const [u,v]=c.project(x,z);
+   ctx.save();ctx.translate(u*1200,v*1200);
+   const k=1/(1-z*c.pitchData[1]/c.pitchData[2]);
+   ctx.scale(k,c.aspect*k*(c.wide?.88:1));ctx.fillText(txt,0,0);ctx.restore()
+  }
+ }
+ ctx.restore()
+}
 function drawStone(k,p){
  const [x,y]=center(k),r=space*.435;
-stoneBase(x,y,r,p);
+ if(!view3)stoneBase(x,y,r,p);
+ else if(ctx.globalAlpha<1){
+  ctx.save();ctx.translate(x,y);ctx.scale(1,view3.aspect*view3.pitchData[0]);
+  stoneBase(0,0,r,p);ctx.restore()
+ }
  if(G.last.includes(k))circle(ctx,x,y,r*.22,p===1?'#ffd085':'#c04124');
 }
 let inspect=-1,hintMap=null;
@@ -1027,9 +1137,10 @@ function paint(){
  if(view!=='game')return;
  if(!ctx||surfaceGrid!==N)sizeBoard();
  ctx.clearRect(0,0,boardSize,boardSize);
- ctx.drawImage(backing,0,0,boardSize,boardSize);
+ if(!view3)ctx.drawImage(backing,0,0,boardSize,boardSize);
  const r=space*.43,partial=sel>=0&&targets.length?playThrough(G,sel,targets):null;
  const b=partial&&!partial.err?partial.b:G.b;
+ if(view3){renderStones(b);engrave()}
  const marked=new Set();
  for(const k of POINTS)if(b[k]){
   drawStone(k,b[k]);
@@ -1365,7 +1476,7 @@ function playScene(before,points=[]){
  const conceded=last.text==='认输';
  const finale=final&&G.winner===1&&isRun(G)&&cleared(G.run);
  return window.inkFX.play({
-  go:ISGO,n:N,center,space,old:before,i:last.skill,p:last.p,points,
+  go:ISGO,n:N,center:k=>center(k,false),space,old:before,i:last.skill,p:last.p,points,
   pieces:G.b,shield:G.shield,mark:G.mark?.k,changed:conceded?null:G.changedMark,
   last:G.last||[],effects:G.effects||[],removed:conceded?[]:G.removed||[],blocked:G.blocked||[],
   line:G.win||[],winner:G.winner,verdict:final?verdict():'',finale,
@@ -1419,7 +1530,7 @@ function showLastPoint(spell=false){
  if(!canvas.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  for(const a of (spell?G.effects:G.last)){
  const [x,y]=center(a),ring=document.createElement('span');
- Object.assign(ring.style,{position:'absolute',pointerEvents:'none',border:spell?'3px solid #ffe591':'2px solid #bb481c',boxShadow:spell?'0 0 10px #ea8022,inset 0 0 10px #ea8022':'none',borderRadius:'50%',width:(88/(G.n-1))+'%',aspectRatio:'1',left:(canvas.offsetLeft+canvas.clientWidth*x/1200)+'px',top:(canvas.offsetTop+canvas.clientHeight*y/1200)+'px'});
+ Object.assign(ring.style,{position:'absolute',pointerEvents:'none',border:spell?'3px solid #ffe591':'2px solid #bb481c',boxShadow:spell?'0 0 10px #ea8022,inset 0 0 10px #ea8022':'none',borderRadius:'50%',width:(view3?space/12:88/(G.n-1))+'%',aspectRatio:'1',left:(canvas.offsetLeft+canvas.clientWidth*x/1200)+'px',top:(canvas.offsetTop+canvas.clientHeight*y/1200)+'px'});
  $('wood').append(ring);
  ring.animate([{opacity:.9,transform:'translate(-50%,-50%) scale(1)'},{opacity:0,transform:'translate(-50%,-50%) scale(1.8)'}],{duration:620,fill:'both'}).onfinish=()=>ring.remove();
  }
@@ -2237,6 +2348,7 @@ function canAim(){
 function eventCell(e){
  const r=canvas.getBoundingClientRect();
  if(!(r.width>0&&r.height>0))return -1;
+ if(view3)return view3.cell((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
  const toGrid=(px,length)=>Math.round((px*boardSize/length-offset)/space);
  const x=toGrid(e.clientX-r.left,r.width),y=toGrid(e.clientY-r.top,r.height);
  return x>=0&&x<N&&y>=0&&y<N?point(x,y):-1;
@@ -2427,6 +2539,7 @@ window.songyueBoss?.subscribe(covered=>{
   if(!G.net){clearTimeout(timer);cancelAI()}
  }else if(!G.net&&view==='game'&&botTurn())schedule()
 });
+initGarden();
 view='hall';if(upgradedSave)save(true);render();openInvitation();
 try{if(parent!==window&&parent.location.origin===location.origin)parent.songyueHub?.ready(window)}catch{}
 
