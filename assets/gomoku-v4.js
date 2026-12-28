@@ -1170,11 +1170,18 @@ const center=k=>[offset+col(k)*space,offset+row(k)*space];
 // All game coordinates remain in the original 1200-unit space.
 // Allocate the physical buffers only when a match is actually visible.
 let backing=null, surfaceSize=0, surfaceGrid=0;
-const pieceSprites=[];
+const table=window.SongStoneTable?.mount(canvas,$('stoneStage'),paint,activeFX);
+let useMesh=false;
+const pieceSprites=[],shell=$('goShell');
+shell?.addEventListener('load',()=>{
+ // A slow image decode should not hold up the first turn.
+ pieceSprites.length=0;
+ if(view==='game'&&ctx)paint();
+},{once:true});
 function sizeBoard(){
  const rect=canvas.getBoundingClientRect();
  const w=rect.width||Math.min(640,window.innerWidth||640);
- const pixels=Math.min(boardSize,Math.max(640,Math.ceil(w*Math.max(1.6,Math.min(2.35,window.devicePixelRatio||1)))));
+ const pixels=Math.min(2400,Math.max(720,Math.ceil(w*Math.max(2,window.devicePixelRatio||1))));
  if(pixels===surfaceSize&&surfaceGrid===N)return;
  surfaceSize=pixels;surfaceGrid=N;
  if(!backing)backing=document.createElement('canvas');
@@ -1185,7 +1192,7 @@ function sizeBoard(){
  wood();
 }
 function releaseBoard(){window.inkFX?.stop(true);
- cancelAI(true);
+ cancelAI(true);table?.release();useMesh=false;
  if(!backing)return;
  canvas.width=canvas.height=backing.width=backing.height=1;
  backing=null;ctx=null;surfaceGrid=surfaceSize=0;pieceSprites.length=0;
@@ -1200,7 +1207,24 @@ window.addEventListener('resize',()=>{
   sizeBoard();if(old!==surfaceSize){clearPreview();paint()}
  });
 },{passive:true});
-function stoneBase(x,y,r,p){
+function stoneBase(x,y,r,p,k){
+ if(useMesh){table.add(k,x,y,p,ctx.globalAlpha);return}
+ // One atlas, four grain directions. The 1.4-radius margin includes the contact shadow.
+ if(shell?.naturalWidth>0&&shell.naturalHeight===shell.naturalWidth/2){
+  const variant=((k*173+Math.floor(k/N)*29)^(k>>>2))&3,slot=3+(p-1)*4+variant;
+  const side=r*2.8;
+  let tile=pieceSprites[slot];
+  if(!tile){
+   tile=document.createElement('canvas');
+   tile.width=tile.height=Math.ceil(side*surfaceSize/boardSize);
+   const c=tile.getContext('2d'),unit=shell.naturalWidth/4;
+   c.imageSmoothingQuality='high';
+   c.drawImage(shell,variant*unit,(p-1)*unit,unit,unit,0,0,tile.width,tile.height);
+   pieceSprites[slot]=tile;
+  }
+  ctx.drawImage(tile,x-side/2,y-side/2,side,side);return;
+ }
+ // Keep the original vector fallback for missing or still-loading textures.
  const span=2*r+40;
  let sprite=pieceSprites[p];
  if(!sprite){
@@ -1228,13 +1252,13 @@ function wood(){
  c.setTransform(surfaceSize/W,0,0,surfaceSize/W,0,0);
  c.save();c.shadowColor='#5a2707c0';c.shadowBlur=17;c.strokeStyle='#874713';c.lineWidth=7;c.strokeRect(0,0,W,W);c.restore();
  c.lineWidth=2;c.strokeStyle='#874713a3';c.strokeRect(12,12,W-24,W-24);
- c.fillStyle='#71451e';c.font='500 23px Georgia,serif';c.textAlign='center';c.textBaseline='middle';
+ c.fillStyle='#553018';c.font='500 23px Georgia,serif';c.textAlign='center';c.textBaseline='middle';
  for(let j=0;j<N;j++){
-  const at=offset+j*space,lw=j===0||j===14?3:1.8;
-  path(c,offset,at,W-offset,at,'#663d1f',lw);path(c,at,offset,at,W-offset,'#663d1f',lw);
+  const at=offset+j*space,lw=j===0||j===N-1?3:1.8;
+  path(c,offset,at,W-offset,at,'#39200ff2',lw);path(c,at,offset,at,W-offset,'#39200ff2',lw);
   for(let side of [35,W-35]){c.fillText('ABCDEFGHIJKLMNO'[j],at,side);c.fillText(j+1,side,at+1)}
  }
- for(let k of [48,56,112,168,176])circle(c,...center(k),8,'#51311b');
+ for(let k of [48,56,112,168,176])circle(c,...center(k),8,'#2f1b0f');
  for(let i=0;i<4;i++){
   c.save();c.translate(i===1||i===2?W:0,i>=2?W:0);c.rotate(Math.PI*i/2);
   c.translate(12,12);c.scale(.59,.59);c.translate(-12,-12);c.lineWidth=4;c.strokeStyle='#794015c9';c.beginPath();c.moveTo(12,76);c.lineTo(26,76);c.lineTo(26,27);c.lineTo(46,27);c.lineTo(46,45);c.lineTo(36,45);c.lineTo(36,36);c.lineTo(76,36);c.lineTo(76,12);c.stroke();c.restore();
@@ -1249,7 +1273,7 @@ function drawStone(k,p){
   if(royal){ctx.strokeStyle=ink;ctx.lineWidth=2.5;ctx.strokeRect(-16,-16,32,32)}
   path(ctx,-10,0,10,0,ink,4);path(ctx,0,-10,0,10,ink,4);ctx.restore();return;
  }
- stoneBase(x,y,r,p);
+ stoneBase(x,y,r,p,k);
  if(G.shield[k]){
   const ring=radius=>{circle(ctx,x,y,radius,'#115259',6);circle(ctx,x,y,radius,'#78fce7',3)};
   ring(r+2);
@@ -1261,7 +1285,12 @@ function paint(){
  if(view!=='game')return;
  if(!ctx||surfaceGrid!==N)sizeBoard();
  ctx.clearRect(0,0,boardSize,boardSize);
- ctx.drawImage(backing,0,0,boardSize,boardSize);
+ useMesh=table?.begin(backing,N,space)||false;
+ if(!useMesh)ctx.drawImage(backing,0,0,boardSize,boardSize);
+ paintMarks();
+ if(useMesh)table.finish(G)
+}
+function paintMarks(){
  for(let k=0;k<225;k++)if(G.b[k]){
   if(G.b[k]<=3){drawStone(k,G.b[k]);continue}
   const [x,y]=center(k);
