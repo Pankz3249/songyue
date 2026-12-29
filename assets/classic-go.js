@@ -81,24 +81,75 @@ function mark(g,k){
  g.agreed=0;
  return true;
 }
-// 数子法，双方都接触到的空区不归任何一方。提子只作统计。
-function score(g){
- const {n,dead}=g,{adj}=grid(n),b=g.b.map((p,k)=>dead.has(k)?0:p);
- const land=Array(b.length).fill(0),stones=[0,0,0],empty=[0,0,0],seen=new Set();
+// 每块相连的空区只走一次，颜色位掩码 3 表示与黑白双方都有接触。
+function regions(b,adj,visit){
+ const seen=new Set();
  for(let k=0;k<b.length;k++){
-  if(b[k]){stones[b[k]]++;continue}
-  if(seen.has(k))continue;
+  if(b[k]||seen.has(k))continue;
   const region=[k];seen.add(k);let colors=0;
   for(let i=0;i<region.length;i++)for(const j of adj[region[i]]){
    if(b[j])colors|=b[j];
    else if(!seen.has(j)){seen.add(j);region.push(j)}
   }
-  const p=colors===3?0:colors;
-  for(const j of region)land[j]=p;
-  empty[p]+=region.length;
+  visit(region,colors===3?0:colors);
+ }
+}
+function totals(b,land){
+ const stones=[0,0,0],empty=[0,0,0];
+ for(let k=0;k<b.length;k++){
+  if(b[k])stones[b[k]]++;
+  else empty[land[k]]++;
  }
  const black=stones[1]+empty[1],white=stones[2]+empty[2]+KOMI;
  return {stones,empty,land,black,white,diff:Math.abs(black-white),winner:black>white?1:2};
+}
+// 正式数子只以双方标记的死子和完全围住的空区为准。
+function score(g){
+ const b=g.b.map((p,k)=>g.dead.has(k)?0:p),land=Array(b.length).fill(0);
+ regions(b,grid(g.n).adj,(area,p)=>{for(const k of area)land[k]=p});
+ return totals(b,land);
+}
+// 中盘形势只读盘面。实心标记围空，空心标记尚未围实的潜力点。
+// 不移除疑似死子，不采纳提子数，不改变正式计分或电脑的选点。
+function estimate(g){
+ const {b,n}=g,{adj,ring}=grid(n),land=Array(b.length).fill(0);
+ const potential=Array(b.length).fill(0),secure=[0,0,0],likely=[0,0,0];
+ regions(b,adj,(area,p)=>{
+  // 开局只有一色时，外面整片空盘也可能只接触到它，不能算围空。
+  if(!p||area.length>b.length/2)return;
+  secure[p]+=area.length;
+  for(const k of area)land[k]=p;
+ });
+ // 黑白取相反符号。棋串是固定边界，气紧的棋向外施加的影响较弱。
+ let field=new Float64Array(b.length),next=new Float64Array(b.length);
+ const open=[];
+ for(let k=0;k<b.length;k++){
+  if(!b[k]){if(!land[k])open.push(k);continue}
+  if(field[k])continue;
+  const c=group(b,k,adj),power=c.libs.size===1 ? .28 : c.libs.size===2 ? .74 : 1;
+  for(const j of c.stones)next[j]=field[j]=c.p===1?power:-power;
+ }
+ // 同步扩散，交界处两侧互相抵消。边角按实际邻点数计算。
+ for(let i=0;i<12;i++){
+  for(const k of open){
+   let sum=0;
+   for(const j of adj[k])sum+=field[j];
+   next[k]=.9*sum/adj[k].length;
+  }
+  [field,next]=[next,field];
+ }
+ for(const k of open){
+  if(Math.abs(field[k])<.4)continue;
+  const p=field[k]>0?1:2;
+  if(adj[k].some(j=>b[j]===3-p))continue;
+  // 孤子周边和双方相接处留白，至少要两枚己子在附近呼应。
+  let support=0;
+  for(const [j] of ring[k])if(b[j]===p&&++support===2)break;
+  if(support<2)continue;
+  land[k]=potential[k]=p;likely[p]++;
+ }
+ const {stones,empty,black,white}=totals(b,land);
+ return {land,potential,secure,likely,stones,black,white,unsettled:empty[0]};
 }
 function apply(g,a,p){
  if(!a||g.phase==='end'||(p!==1&&p!==2))return false;
@@ -310,7 +361,7 @@ function choose(g,level,random=Math.random){
  }
  return k;
 }
-const api={sizes,PASS,KOMI,create,tryMove,move,apply,undo,pack,unpack,score,choose};
+const api={sizes,PASS,KOMI,create,tryMove,move,apply,undo,pack,unpack,score,estimate,choose};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else if(typeof document==='undefined'){
  root.onmessage=e=>{const {game,level}=e.data;root.postMessage(choose(game,level))};

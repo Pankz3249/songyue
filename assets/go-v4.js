@@ -1070,7 +1070,28 @@ function paint(){
  if(useMesh)table.finish()
 }
 function paintClassic(){
- const r=space*.435,score=classic.report,checked=new Set();
+ const r=space*.435,score=classic.report,estimate=classic.outlook,checked=new Set();
+ if(estimate){
+  // 标记落在空点上，落子预览、查气和实子始终在前景。
+  const aiming=classic.canAim(),outline=Math.max(2.25,space*.029);
+  ctx.save();
+  for(const k of POINTS){
+   const p=estimate.land[k];
+   if(!p||G.b[k]||(aiming&&k===hover))continue;
+   const [x,y]=center(k),hollow=estimate.potential[k];
+   const a=space*(N===19 ? .17 : .145);
+   const ink=p===1?'#142326':'#fffdf3',rim=p===1?'#ffdfaa':'#624825';
+   ctx.fillStyle=hollow?'#e8b879':ink;
+   ctx.fillRect(x-a,y-a,a*2,a*2);
+   ctx.strokeStyle=rim;ctx.lineWidth=hollow?outline*2.6:outline;
+   ctx.strokeRect(x-a,y-a,a*2,a*2);
+   if(hollow){
+    ctx.strokeStyle=ink;ctx.lineWidth=outline*1.65;
+    ctx.strokeRect(x-a,y-a,a*2,a*2);
+   }
+  }
+  ctx.restore();
+ }
  for(const k of POINTS)if(G.b[k]){
   drawStone(k,G.b[k]);
   if(G.phase==='play'&&!checked.has(k)){
@@ -1421,6 +1442,7 @@ function reveal(){
 }
 function clearPick(){clearPreview();sel=-1;targets=[];hover=-1;inspect=-1;hintMap=null}
 function cancelPick(){
+ if(classic.outlook)return classic.toggleEstimate();
  if(classic.active){clearPick();paint();return}
  clearPick();statusView();paint();$('cards').querySelectorAll('.selected').forEach(el=>{el.classList.remove('selected');el.setAttribute('aria-pressed','false')});
 }
@@ -1671,7 +1693,7 @@ function hallView(){
   return '<button class="feature mode'+m+'" data-mode="'+m+'"><span class="scene"></span><span class="filigree"></span><span class="featureLabel"><span class="sigil">'+icon(mark)+'</span><strong>'+name+'</strong><small>'+detail+'</small></span>'+(ongoing(game)?'<span class="resume">可继续</span>':'')+'</button>';
  }).join('')+'</div><div class="overline otherTitle">更多玩法</div>'+
  '<div class="minorModes">'+minor.map(m=>'<button data-mode="'+m+'" title="'+MODES[m][1]+'">'+icon(MODES[m][2])+MODES[m][0]+(ongoing(preferredGame(m))?'<i></i>':'')+'</button>').join('')+
- '<button id="classicGo" data-do="classic" title="9、13、19 路 · 人机、本地双人、好友联机">'+icon('goPair')+'经典围棋</button></div>'+
+ '<button id="classicGo" data-do="classic" title="9、13、19 路 · 人机、本地双人">'+icon('goPair')+'经典围棋</button></div>'+
  '<div class="hallFoot"><button data-do="shop">'+icon('shop')+' 局外商店 <span>'+data.meta.xp+' 经验</span></button>'+
  '<small>黑方先手 · 率先提够目标子数获胜</small>'+'</div>';
 }
@@ -1890,8 +1912,8 @@ function showHelp(){
  const catalog=loot.catalogue(relicView);
  const details=game?(tower(G)?climb+catalog:duel(G)?dark:section(MODES[m][0],old[m]+(supportsPool(m)?(G.limited?'双方各随机获得 5 招，不补牌。':'双方均可使用全部招式。'):''))):dark+climb+catalog;
  const index=g=>{const ids=bookIds(g);return '<details><summary>'+MODES[g.mode][0]+' · 技能图鉴 · '+ids.length+' 招</summary><div class="stack">'+ids.map(i=>skillRow(i,g,true)).join('')+'</div></details>'};
- openBox('help','玩法说明 <small class="release">v6.8.2</small>',(!game?section('经典围棋','在「更多玩法」里点「经典围棋」，选择人机、本地双人或好友联机。9、13、19 路都从空盘开始，黑先白后。双方连续虚着后点棋串标死子，双方确认或继续下。活子和围空各计 1 点，白贴 7.5 点。进度仅在本机保存。')+'<h3>提子赛</h3>':'')+(game&&vsAI(G)?stylePicker(G.run.aiStyle||'hunt',true):'')+intro+details+(!game||!plain(G)?section('落子与施法','双方各行动一手为一个回合。连落多子只算一手。点击技能，按提示在棋盘选点，再点技能或按 Esc 取消。技能落子也须遵守提子和禁入规则。')+(m===6?'':'<p>闪电数字为能量消耗。通常初始 3 点，换手时接手方恢复 1 点，最多 8 点。非对称模式不会提高自然回能。禁言持续 3 个己方回合，期间可普通落子或虚着。锁魂链单独触发只封一手。</p>')+(game?index(G):index({mode:5})+index({mode:7})):'')+
- section('好友联机','经典围棋里的「好友联机」与大厅共用一个面板。房主选好玩法和路数后建房，把邀请链接或 7 位房间码发给好友。对局中点「申请悔棋」，经对方同意后退回你上次行动前，之后的应手也会撤回。拒绝、关闭或超时都保留原局面。两人同意再战后自动换先手。返回大厅会断开连接，先由房主重连房间，好友再用原设备重连。')+section('棋子动效','开启特效后，移动鼠标或轻轻倾斜手机时只有光影变化，剧烈晃动才会带动棋子并触发沙沙声。手机如显示「开启体感」，请点按并允许访问运动与方向。晃动只改变显示，实际落点不变。系统的减少动态效果会停用此功能。')+section('进度与操作','点顶部「返回大厅」保存离开。大厅列出未完成的进度，可直接继续或重新开始。同一玩法的两种开局分别存档。手机先点交叉点预览，再点同一点确认。点别处改选，按「取消预览」清除。多步技能逐点确认。鼠标单击落子，也可用方向键移动，回车落子。结算后不能悔棋。换设备可用「存档与同步」迁移进度。')+'<hr><small>技能围棋 · 提子为王　松月棋社</small>');
+ openBox('help','玩法说明 <small class="release">v6.9.1</small>',(!game?section('经典围棋','在「更多玩法」里点「经典围棋」，选择人机或本地双人。9、13、19 路都从空盘开始，黑先白后。点「形势」查看占地，实心方块表示围空，空心方块表示潜力，未定空点留白。双方连续虚着后点棋串标死子，双方确认或继续下。活子和围空各计 1 点，白贴 7.5 点。进度仅在本机保存。')+'<h3>提子赛</h3>':'')+(game&&vsAI(G)?stylePicker(G.run.aiStyle||'hunt',true):'')+intro+details+(!game||!plain(G)?section('落子与施法','双方各行动一手为一个回合。连落多子只算一手。点击技能，按提示在棋盘选点，再点技能或按 Esc 取消。技能落子也须遵守提子和禁入规则。')+(m===6?'':'<p>闪电数字为能量消耗。通常初始 3 点，换手时接手方恢复 1 点，最多 8 点。非对称模式不会提高自然回能。禁言持续 3 个己方回合，期间可普通落子或虚着。锁魂链单独触发只封一手。</p>')+(game?index(G):index({mode:5})+index({mode:7})):'')+
+ section('好友联机','要和好友下经典围棋，在大厅点「好友联机」，再选右下角的「经典围棋」。房主选好玩法和路数后建房，把邀请链接或 7 位房间码发给好友。对局中点「申请悔棋」，经对方同意后退回你上次行动前，之后的应手也会撤回。拒绝、关闭或超时都保留原局面。两人同意再战后自动换先手。返回大厅会断开连接，先由房主重连房间，好友再用原设备重连。')+section('棋子动效','开启特效后，移动鼠标或轻轻倾斜手机时只有光影变化，剧烈晃动才会带动棋子并触发沙沙声。手机如显示「开启体感」，请点按并允许访问运动与方向。晃动只改变显示，实际落点不变。系统的减少动态效果会停用此功能。')+section('进度与操作','点顶部「返回大厅」保存离开。大厅列出未完成的进度，可直接继续或重新开始。同一玩法的两种开局分别存档。手机先点交叉点预览，再点同一点确认。点别处改选，按「取消预览」清除。多步技能逐点确认。鼠标单击落子，也可用方向键移动，回车落子。结算后不能悔棋。换设备可用「存档与同步」迁移进度。')+'<hr><small>技能围棋 · 提子为王　松月棋社</small>');
 }
 function showEnemy(){
  if(tower(G)&&G.run.foe)return foeInfo(G.run.foe,G.run.enemy,true);
@@ -1940,9 +1962,6 @@ function roomListing(){
  const g=data.room;
  return '<section class="onlineStrip"><button data-do="online" class="playNet">'+icon('globe')+' 好友联机 '+icon('arrow')+'</button>'+
  (goodRoom(g)?'<button class="roomResume" data-do="reconnect">'+icon('restart')+' '+(g.winner===null?'继续联机':'重返房间')+' · '+g.net.code+'</button><button class="dropRoom" data-drop-room="1">删除房间</button>':'<small>创建房间，邀请好友在线对弈</small>')+'</section>';
-}
-function onlineClassic(n){
- roomMode=CLASSIC;weiSize=n;netMenu();
 }
 function hostOptions(){
  if(roomMode===CLASSIC){
@@ -2603,7 +2622,7 @@ $('items').onclick=()=>{if(tower(G))showBag()};
 let savedCapture=null;
 const classic=window.createClassicPlay({
  $,dlg,icon,stone,openBox,confirmBox,closeBox,clearPick,pos,toast,goodCode,goodToken,draw:paint,
- onlineClassic,resumeClassic,stopLink,linkError,sendClassic:payload=>sendNet({t:'classic',v:VERSION,payload}),
+ resumeClassic,stopLink,linkError,sendClassic:payload=>sendNet({t:'classic',v:VERSION,payload}),
  mount(game){
   if(!savedCapture)savedCapture=G;
   cancelAI(true);clearTimeout(timer);hideCast();clearPick();window.inkFX?.stop(true);

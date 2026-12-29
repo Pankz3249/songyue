@@ -409,7 +409,7 @@
   $('switchTitle').textContent=caption;
   const token=/^(room|direct)=/.test(invite||'')?'#'+invite:online?'#online':'';
   if(invite)history.replaceState(history.state,'',location.pathname+location.search+'#'+route);
-  const page=extra?.page||'./'+kind+'.html',version=extra?.version||(kind==='go'?'682':'640');
+  const page=extra?.page||'./'+kind+'.html',version=extra?.version||(kind==='go'?'691':'640');
   direct.href=page+'?standalone=1&v='+version+token;direct.hidden=true;
   frame=document.createElement('iframe');
   const panel=frame;
