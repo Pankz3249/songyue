@@ -13,8 +13,12 @@
 .weiSelect .stone{width:16px;height:16px}
 #content p.weiTip,#content p.weiKomi{margin:10px 0 0;color:#b7d6c9;font-size:13px}
 #content p.weiKomi{padding-top:11px;border-top:1px solid #b49f6766;color:#f5dbac}
-#weiCode{width:100%;min-width:0;flex:1;background:#071e21;color:var(--paper);border:1px solid var(--edge);border-radius:7px;padding:11px;font-size:16px;text-transform:uppercase}
-#content #weiNote{color:var(--gold)}
+#content .netChoices{grid-template-columns:repeat(2,minmax(0,1fr))}
+#content .netChoices button.picked,#content #sizes.weiSizes button.picked{background:#365047;color:#ffe2a6}
+#content #sizes.weiSizes{grid-template-columns:repeat(3,minmax(0,1fr))}
+#content .weiSizes button{min-width:0;font-size:15px;gap:4px}
+#content .weiSizes small{font-size:12px;white-space:nowrap}
+#content .roomOptions .weiRules{font-size:13px;line-height:1.65;color:#c4ded2;margin:6px 0 12px}
 #weiBar,#weiSide,.weiGame #shop,.weiGame #statsBtn,.weiGame .brand .seal,
 .weiGame #game :is(#players,#hand,#loot),.weiGame #game #actions>:not(#status,#tapClear,#weiBar){display:none}
 body.weiGame #game{

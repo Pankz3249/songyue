@@ -11,8 +11,8 @@ function load(k){
  try{return JSON.parse(localStorage.getItem(key+k))}catch{return null}
 }
 root.createClassicPlay=function(ui){
- const {$,dlg,toast,icon,stone,openBox,confirmBox,mount,unmount,draw,closeBox,clearPick,pos,freshCode,goodCode,goodToken,getPeer}=ui;
- let hint=-1,reason='';
+ const {$,dlg,toast,icon,stone,openBox,confirmBox,mount,unmount,draw,closeBox,clearPick,pos,goodCode,goodToken}=ui;
+ let localConfig=null,hint=-1,reason='';
  let cfg={mode:0,n:9,level:0,me:1},g=null,session=null,ask=null,report=null,offline='',timer=0,task=0,worker=null,watch=0,storageOK=true;
  const slot=()=>cfg.mode+'-'+cfg.n;
  const computer=()=>g&&cfg.mode===0&&g.phase==='play'&&g.turn!==cfg.me;
@@ -31,11 +31,11 @@ root.createClassicPlay=function(ui){
   const x=load('room');
   return x&&goodCode(x.code)&&goodToken(x.token)&&Number.isSafeInteger(x.round)&&x.round>0&&R.sizes.includes(x.game?.n)?x:null;
  };
- function menu(code=''){
+ function menu(){
   if(g)return;
 
-  const {mode,n,level,me}=cfg,old=mode===2?savedRoom():load(slot());
-  let html=choices('m',modes,mode,'对弈方式')+'<h3>'+(mode===2?'房主选棋盘':'棋盘')+'</h3>'+
+  const {mode,n,level,me}=cfg,old=load(slot());
+  let html=choices('m',modes,mode,'对弈方式')+'<h3>棋盘</h3>'+
    choices('n',R.sizes.map((v,i)=>'<b>'+v+' 路</b><small>'+['小盘练习','中盘对局','全盘对弈'][i]+'</small>'),R.sizes.indexOf(n),'棋盘大小');
   let actions='';
   if(mode===0){
@@ -43,21 +43,13 @@ root.createClassicPlay=function(ui){
     '<h3>我方执子</h3>'+choices('p',[stone(1)+'执黑先手',stone(2)+'执白后手'],me-1,'我方执子');
   }
   if(mode===1)html+='<p class="weiTip">同一台设备，两人轮流落子。收官后共同核对死子，依次确认结果。</p>';
-  if(mode===2){
-   html+='<p class="weiTip">房主首局执黑。加入时使用房主的棋盘，双方需保持联网。</p>'+
-    act('host','创建 '+n+' 路房间','primary netWide')+'<h3>加入好友的棋局</h3>'+
-    '<div class="joinRow"><input id="weiCode" placeholder="7 位房间码" aria-label="经典围棋房间码" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false" value="'+(goodCode(code)?code:'')+'">'+act('join','加入房间','soft')+'</div><p id="weiNote" role="status"></p>'+
-    (old?act('reconnect','重连上次房间 · '+old.code+' · '+old.game.n+' 路','minor netWide'):'');
-  }else{
-   const saved=old&&old.game?.n===n&&R.unpack(old.game);
-   if(saved&&saved.phase!=='end'){
-    html+='<p class="weiTip">本机存档 · '+n+' 路 · '+(mode===0?levels[old.level]+' · 执'+color(old.me)+' · ':'')+saved.log.length+' 手</p>';
-    actions=act('continue','继续对局','primary')+act('new','另开新局');
-   }else actions=act('start','开始对局','primary');
-  }
+  const saved=old&&old.game?.n===n&&R.unpack(old.game);
+  if(saved&&saved.phase!=='end'){
+   html+='<p class="weiTip">本机存档 · '+n+' 路 · '+(mode===0?levels[old.level]+' · 执'+color(old.me)+' · ':'')+saved.log.length+' 手</p>';
+   actions=act('continue','继续对局','primary')+act('new','另开新局');
+  }else actions=act('start','开始对局','primary');
   html+='<p class="weiKomi">空盘黑先 · 白贴 7.5 点 · 活子与围空合计<br>连续两次虚着后，标记死子并确认数子。</p>';
-  openBox('mode','经典围棋','<div class="setupOptions weiSetup">'+html+'</div>'+(actions?'<div class="dialogActions">'+actions+'</div>':''));
-  if($('weiCode'))$('weiCode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();command('join')}};
+  openBox('mode','经典围棋','<div class="setupOptions weiSetup">'+html+'</div><div class="dialogActions">'+actions+'</div>');
  }
  function enter(game){
   cancel();g=game;
@@ -66,7 +58,9 @@ root.createClassicPlay=function(ui){
  }
  function leave(){
   cancel();net.close();if(!g)return;
-  save();g=session=ask=report=null;offline='';
+  save();
+  if(session){ui.stopLink();cfg=localConfig;localConfig=null}
+  g=session=ask=report=null;offline='';
   unmount();
  }
  function commit(){
@@ -186,16 +180,16 @@ root.createClassicPlay=function(ui){
   }
   render();
  }
- function note(text){if($('weiNote'))$('weiNote').textContent=text}
- const net=root.createClassicRoom({getPeer,freshCode,goodCode,goodToken,notice:note,
-  fail(msg){
-   if(g){
-    ask=null;
-    if(dlg.open)closeBox();offline=msg;clearPick();render();
-   }else openBox('weiError','未能连接','<p>'+msg+'</p><div class="dialogActions">'+act('rooms','返回联机设置','primary')+'</div>');
-  },
+ function disconnected(msg){
+  net.close();ask=null;
+  if(!session)return;
+  if(dlg.open)closeBox();
+  offline=msg;clearPick();render();
+ }
+ const net=root.createClassicRoom({send:ui.sendClassic,fail:ui.linkError,
   change(game,room,request,info){
    const first=!g;
+   if(first)localConfig={...cfg};
    session=room;ask=request;offline='';
    cfg.mode=2;cfg.n=game.n;cfg.me=room.host===(room.round%2===1)?1:2;
    if(first)enter(game);
@@ -206,45 +200,22 @@ root.createClassicPlay=function(ui){
    if(info)toast(info);
   }
  });
- function connect(host,code,old){
-  if(!goodCode(code))return note('请输入 7 位经典围棋房间码。');
-  const n=old?.game.n||cfg.n;
-  openBox('weiWait',host?'等待好友加入':'加入经典围棋房间','<div class="roomCode">'+code+'</div>'+
-   '<p id="weiNote" role="status">正在准备…</p>'+(host?'<p class="summary">经典围棋 · '+n+' 路 · '+(old?'继续原局':'首局房主执黑')+'</p>'+act('copy','复制房间码','primary netWide'):'')+
-   '<p class="weiTip">双方在「经典围棋」的「好友联机」里使用同一房间码。</p>');
-  net.start(old||{host,code,n});
- }
- function stopWaiting(){net.close();if(g){offline='已退出配对，可再次重连。';render()}}
  function command(cmd){
   if(!g&&/^[mlnp][0-3]$/.test(cmd)){
+   if(cmd==='m2')return ui.onlineClassic(cfg.n);
    const i=+cmd[1];
    if(cmd[0]==='m'&&i!==cfg.mode){cfg.mode=i;cfg.me=1}
    if(cmd[0]==='l')cfg.level=i;
    if(cmd[0]==='n')cfg.n=R.sizes[i];
    if(cmd[0]==='p')cfg.me=i+1;
-   return menu(cfg.mode===2?$('weiCode')?.value?.trim().toUpperCase():'');
+   return menu();
   }
   const newGame=()=>enter(R.create(cfg.n));
   if(cmd==='back')return leave();
   if(cmd==='setup'){leave();return menu()}
   if(cmd==='rules')return help();
   if(cmd==='tip')return tip();
-  if(cmd==='rooms')return menu();
-  if(cmd==='host')return connect(true,freshCode());
-  if(cmd==='join'){
-   const code=$('weiCode').value.trim().toUpperCase(),old=savedRoom();
-   return connect(false,code,old?.code===code?old:null);
-  }
-  if(cmd==='reconnect'){
-   const old=session?{...session,game:R.pack(g)}:savedRoom();
-   if(old)connect(old.host,old.code,old);
-   return;
-  }
-  if(cmd==='copy'){
-   const code=dlg.querySelector('.roomCode')?.textContent;
-   if(code)Promise.resolve().then(()=>navigator.clipboard.writeText(code)).then(()=>note('房间码已复制')).catch(()=>note('请手动复制房间码 '+code));
-   return;
-  }
+  if(cmd==='reconnect'&&session)return ui.resumeClassic({...session,game:R.pack(g)});
   if(cmd==='continue'){
    const v=load(slot()),old=R.unpack(v?.game);
    if(old&&old.n===cfg.n&&old.phase!=='end'){cfg.level=levels[v.level]?Number(v.level):0;cfg.me=v.me===2?2:1;enter(old)}
@@ -276,9 +247,9 @@ root.createClassicPlay=function(ui){
  });
  document.addEventListener('visibilitychange',()=>{if(g)schedule()});
  root.songyueBoss?.subscribe(()=>{if(g)schedule()});
- return {menu,play,leave,help,canAim,stopWaiting,cancel,schedule,
+ return {menu,play,leave,help,canAim,cancel,schedule,savedRoom,disconnected,
+  startRoom:net.start,receive:net.receive,
   detach(){cancel();net.close()},
-  get hint(){return hint},get active(){return !!g},get report(){return report},
-  get paused(){return cfg.mode===2&&!net.ready()}};
+  get hint(){return hint},get active(){return !!g},get report(){return report}};
 };
 })(globalThis);

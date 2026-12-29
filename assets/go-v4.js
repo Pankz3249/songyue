@@ -1598,7 +1598,6 @@ function openBox(kind,title,body){
  if(optionsScroll)dlg.querySelector('.setupOptions').scrollTop=optionsScroll;
 }
 function closeBox(){
- if(modalKind==='weiWait'&&classic.paused)classic.stopWaiting();
  if(modalKind==='takeback'&&netUndo.prompting())return netUndo.cancel();
  if(modalKind==='netwait'&&!link?.live)stopLink();
  if(dlg.open)dlg.close();
@@ -1891,8 +1890,8 @@ function showHelp(){
  const catalog=loot.catalogue(relicView);
  const details=game?(tower(G)?climb+catalog:duel(G)?dark:section(MODES[m][0],old[m]+(supportsPool(m)?(G.limited?'双方各随机获得 5 招，不补牌。':'双方均可使用全部招式。'):''))):dark+climb+catalog;
  const index=g=>{const ids=bookIds(g);return '<details><summary>'+MODES[g.mode][0]+' · 技能图鉴 · '+ids.length+' 招</summary><div class="stack">'+ids.map(i=>skillRow(i,g,true)).join('')+'</div></details>'};
- openBox('help','玩法说明 <small class="release">v6.8.1</small>',(!game?section('经典围棋','在「更多玩法」里点「经典围棋」，选择人机、本地双人或好友联机。9、13、19 路都从空盘开始，黑先白后。双方连续虚着后点棋串标死子，双方确认或继续下。活子和围空各计 1 点，白贴 7.5 点。进度仅在本机保存。')+'<h3>提子赛</h3>':'')+(game&&vsAI(G)?stylePicker(G.run.aiStyle||'hunt',true):'')+intro+details+(!game||!plain(G)?section('落子与施法','双方各行动一手为一个回合。连落多子只算一手。点击技能，按提示在棋盘选点，再点技能或按 Esc 取消。技能落子也须遵守提子和禁入规则。')+(m===6?'':'<p>闪电数字为能量消耗。通常初始 3 点，换手时接手方恢复 1 点，最多 8 点。非对称模式不会提高自然回能。禁言持续 3 个己方回合，期间可普通落子或虚着。锁魂链单独触发只封一手。</p>')+(game?index(G):index({mode:5})+index({mode:7})):'')+
- section('好友联机','房主建房，把邀请链接或 7 位房间码发给好友。对局中点「申请悔棋」，经对方同意后退回你上次行动前，之后的应手也会撤回。拒绝、关闭或超时都保留原局面。两人同意再战后自动换先手。返回大厅会断开连接，先由房主重连房间，好友再用原设备重连。')+section('棋子动效','开启特效后，移动鼠标或轻轻倾斜手机时只有光影变化，剧烈晃动才会带动棋子并触发沙沙声。手机如显示「开启体感」，请点按并允许访问运动与方向。晃动只改变显示，实际落点不变。系统的减少动态效果会停用此功能。')+section('进度与操作','点顶部「返回大厅」保存离开。大厅列出未完成的进度，可直接继续或重新开始。同一玩法的两种开局分别存档。手机先点交叉点预览，再点同一点确认。点别处改选，按「取消预览」清除。多步技能逐点确认。鼠标单击落子，也可用方向键移动，回车落子。结算后不能悔棋。换设备可用「存档与同步」迁移进度。')+'<hr><small>技能围棋 · 提子为王　松月棋社</small>');
+ openBox('help','玩法说明 <small class="release">v6.8.2</small>',(!game?section('经典围棋','在「更多玩法」里点「经典围棋」，选择人机、本地双人或好友联机。9、13、19 路都从空盘开始，黑先白后。双方连续虚着后点棋串标死子，双方确认或继续下。活子和围空各计 1 点，白贴 7.5 点。进度仅在本机保存。')+'<h3>提子赛</h3>':'')+(game&&vsAI(G)?stylePicker(G.run.aiStyle||'hunt',true):'')+intro+details+(!game||!plain(G)?section('落子与施法','双方各行动一手为一个回合。连落多子只算一手。点击技能，按提示在棋盘选点，再点技能或按 Esc 取消。技能落子也须遵守提子和禁入规则。')+(m===6?'':'<p>闪电数字为能量消耗。通常初始 3 点，换手时接手方恢复 1 点，最多 8 点。非对称模式不会提高自然回能。禁言持续 3 个己方回合，期间可普通落子或虚着。锁魂链单独触发只封一手。</p>')+(game?index(G):index({mode:5})+index({mode:7})):'')+
+ section('好友联机','经典围棋里的「好友联机」与大厅共用一个面板。房主选好玩法和路数后建房，把邀请链接或 7 位房间码发给好友。对局中点「申请悔棋」，经对方同意后退回你上次行动前，之后的应手也会撤回。拒绝、关闭或超时都保留原局面。两人同意再战后自动换先手。返回大厅会断开连接，先由房主重连房间，好友再用原设备重连。')+section('棋子动效','开启特效后，移动鼠标或轻轻倾斜手机时只有光影变化，剧烈晃动才会带动棋子并触发沙沙声。手机如显示「开启体感」，请点按并允许访问运动与方向。晃动只改变显示，实际落点不变。系统的减少动态效果会停用此功能。')+section('进度与操作','点顶部「返回大厅」保存离开。大厅列出未完成的进度，可直接继续或重新开始。同一玩法的两种开局分别存档。手机先点交叉点预览，再点同一点确认。点别处改选，按「取消预览」清除。多步技能逐点确认。鼠标单击落子，也可用方向键移动，回车落子。结算后不能悔棋。换设备可用「存档与同步」迁移进度。')+'<hr><small>技能围棋 · 提子为王　松月棋社</small>');
 }
 function showEnemy(){
  if(tower(G)&&G.run.foe)return foeInfo(G.run.foe,G.run.enemy,true);
@@ -1901,6 +1900,10 @@ function showEnemy(){
 
 // 房间信令只负责找到对手。只同步公开棋步，两端分别持有自己的暗牌和抽牌序列。
 const NETGAME='go',ISGO=NETGAME==='go',VERSION='qipan-540-'+NETGAME;
+// 经典围棋只在配对时使用此编号，不传入技能棋引擎。
+const CLASSIC=9,roomModes=[5,1,6,CLASSIC];
+let weiSize=9;
+const hostSize=()=>roomMode===CLASSIC?weiSize:roomSize;
 let link=null,roomMode=5,roomSize=9,roomSteady=true,peerLoading=null;
 const codes='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const freshCode=(length=7)=>Array.from(crypto.getRandomValues(new Uint8Array(length)),v=>codes[v%32]).join('');
@@ -1931,26 +1934,42 @@ const netUndo=window.createOnlineUndo({
  }
 });
 const publicRoll=g=>g.net?{seed:(g.net.roll+Math.imul(g.net.moves.length+1,2654435761))>>>0}:g;
-const roomModeName=m=>({1:'经典提子棋',3:'旧版双人',5:'技能竞技',6:'神仙打架'})[m];
-const roomSubtitle=(m,n,steady)=>roomModeName(m)+' · '+paceName({mode:m,steady})+' · '+n+' 路 · 提 '+goal({mode:m,n,steady})+' 子';
+const roomModeName=m=>({[CLASSIC]:'经典围棋',1:'经典提子棋',3:'旧版双人',5:'技能竞技',6:'神仙打架'})[m];
+const roomSubtitle=(m,n,steady)=>m===CLASSIC?'经典围棋 · '+n+' 路 · 白贴 7.5 点':roomModeName(m)+' · '+paceName({mode:m,steady})+' · '+n+' 路 · 提 '+goal({mode:m,n,steady})+' 子';
 function roomListing(){
  const g=data.room;
  return '<section class="onlineStrip"><button data-do="online" class="playNet">'+icon('globe')+' 好友联机 '+icon('arrow')+'</button>'+
  (goodRoom(g)?'<button class="roomResume" data-do="reconnect">'+icon('restart')+' '+(g.winner===null?'继续联机':'重返房间')+' · '+g.net.code+'</button><button class="dropRoom" data-drop-room="1">删除房间</button>':'<small>创建房间，邀请好友在线对弈</small>')+'</section>';
 }
-function netMenu(prefill=''){
- const config='<p>'+(prefill?'已填入好友的房间码，点击「加入房间」即可。棋盘和模式由房主决定。':'同一棋种、两台设备。房主选择玩法，创建房间后分享链接。好友可直接输入下方的房间码。')+'</p><div class="roomOptions" '+(prefill?'hidden':'')+'>'+
- '<div class="netChoices">'+[5,1,6].map(m=>'<button class="'+(m===roomMode?'picked':'')+'" data-netmode="'+m+'">'+roomModeName(m)+'</button>').join('')+'</div>'+
- pacePicker(roomSteady,true,roomMode,roomSize)+
- (ISGO?'<div id="sizes">'+[9,13].map(n=>'<button data-netsize="'+n+'" class="'+(roomSize===n?'picked':'')+'">'+(n===9?'简单':'普通')+' · '+n+' 路<small>先提 '+goal({mode:roomMode,n,steady:roomSteady})+' 子</small></button>').join('')+'</div>':'')+
- '<button data-do="host" class="primary netWide">创建房间</button></div><hr>'+
- '<div class="joinRow"><input id="roomInput" maxlength="7" autocorrect="off" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="输入 7 位房间码" aria-label="房间码" value="'+(goodCode(prefill)?prefill:'')+'"><button class="soft" data-do="join">加入房间</button></div><p id="netNote" role="status"></p>'+
- (goodRoom(data.room)?'<button class="minor" data-do="reconnect">重连上次房间 · '+data.room.net.code+'</button>':'')+
- '<p class="netTip">房间码通过 PeerJS 配对。双方需保持联网。房间服务不可用时，可手动直连。</p><button class="minor manualEntry" data-do="direct">手动直连 · 交换邀请和回信</button>';
- openBox('netmenu',NETGAME==='go'?'围棋 · 好友联机':'五子棋 · 好友联机',config);
- const field=$('roomInput');
- if(field)field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();enterOnline(false,field.value.trim().toUpperCase())}};
+function onlineClassic(n){
+ roomMode=CLASSIC;weiSize=n;netMenu();
 }
+function hostOptions(){
+ if(roomMode===CLASSIC){
+  return '<h3>棋盘大小</h3><div id="sizes" class="weiSizes">'+
+   window.ClassicGo.sizes.map((n,i)=>'<button data-netsize="'+n+'" aria-pressed="'+(n===weiSize)+'" class="'+(n===weiSize?'picked':'')+'">'+n+' 路<small>'+['小盘练习','中盘对局','全盘对弈'][i]+'</small></button>').join('')+
+   '</div><p class="weiRules">空盘开局，房主首局执黑，白贴 7.5 点。双方连续虚着后标记死子，按活子和围空计分。</p>';
+ }
+ return pacePicker(roomSteady,true,roomMode,roomSize)+
+  '<div id="sizes">'+[9,13].map(n=>'<button data-netsize="'+n+'" class="'+(roomSize===n?'picked':'')+'">'+(n===9?'简单':'普通')+' · '+n+' 路<small>先提 '+goal({mode:roomMode,n,steady:roomSteady})+' 子</small></button>').join('')+'</div>';
+}
+function netMenu(prefill='',invited=false){
+ const wei=classic.savedRoom();
+ const config='<p>'+(invited?'已填入好友的房间码，点击「加入房间」即可。棋盘和模式由房主决定。':'房主选择玩法和棋盘。加入好友的房间只需输入房间码，玩法和路数自动匹配。')+'</p><div class="roomOptions" '+(invited?'hidden':'')+'>'+
+ '<div class="netChoices" role="group" aria-label="联机玩法">'+roomModes.map(m=>'<button class="'+(m===roomMode?'picked':'')+'" aria-pressed="'+(m===roomMode)+'" data-netmode="'+m+'">'+roomModeName(m)+'</button>').join('')+'</div>'+
+ hostOptions()+'<button data-do="host" class="primary netWide">创建房间</button></div><hr>'+
+ '<div class="joinRow"><input id="roomInput" maxlength="7" autocorrect="off" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="输入 7 位房间码" aria-label="房间码"><button class="soft" data-do="join">加入房间</button></div><p id="netNote" role="status"></p>'+
+ (goodRoom(data.room)?'<button class="minor" data-do="reconnect">重连'+roomModeName(data.room.mode)+' · '+data.room.net.code+'</button>':'')+
+ (wei?'<button class="minor" data-do="reconnectClassic">重连经典围棋 · '+wei.game.n+' 路 · '+wei.code+'</button>':'')+
+ '<p class="netTip">房间码通过 PeerJS 配对。双方需保持联网。房间服务不可用时，可手动直连。</p><button class="minor manualEntry" data-do="direct">手动直连 · 交换邀请和回信</button>';
+ openBox('netmenu','围棋 · 好友联机',config);
+ const field=$('roomInput');
+ if(field){
+  field.value=prefill;
+  field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();joinRoom()}};
+ }
+}
+function joinRoom(){enterOnline(false,$('roomInput').value.trim().toUpperCase())}
 function getPeer(){
  if(window.Peer||window.peerjs?.Peer)return Promise.resolve(window.Peer||window.peerjs.Peer);
  if(peerLoading)return peerLoading;
@@ -1979,6 +1998,7 @@ function stopLink(){
 function linkError(message){
  const id=link?.code;
  stopLink();
+ if(classic.active)return classic.disconnected(message);
  if(view==='game'&&G.net){clearPick();clearTimeout(timer);render()}
  openBox('netfail','联机已暂停','<p>'+message+'</p><p>房主先进入房间，另一方再加入。若网络不支持直连，可换用手机热点。</p>'+
  (view==='hall'?'<button class="primary netWide" data-do="direct">改用手动直连</button>':'')+
@@ -1995,32 +2015,45 @@ function inviteText(code){
 }
 async function copyRoom(){
  if(!link)return;
- const text=inviteText(link.code);
- try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='已复制，发给好友即可。'}
- catch{const el=$('invite');if(el){el.hidden=false;el.value=text;el.select()}$('copyStatus').textContent='请手动复制上方内容。'}
+ const text=inviteText(link.code),status=$('copyStatus'),el=$('invite');
+ try{await navigator.clipboard.writeText(text);status.textContent='已复制，发给好友即可。'}
+ catch{if(el){el.hidden=false;el.value=text;el.select()}status.textContent='请手动复制上方内容。'}
 }
 function roomWait(ctx,msg){
  const code=ctx.code;
  openBox('netwait',ctx.host?'等待好友加入':'加入好友房间','<div class="roomCode">'+code+'</div><p id="netNote" role="status">'+msg+'</p>'+
  (ctx.host?'<div class="summary">'+roomSubtitle(ctx.mode,ctx.n,ctx.steady)+'</div><button class="primary netWide" data-do="copyInvite">'+(inviteText(code)===code?'复制房间码':'复制邀请链接')+'</button><input id="invite" hidden readonly><p id="copyStatus"></p>':'')+
- '<button class="minor" data-do="direct">改用手动直连</button><button class="minor" data-do="close">取消连接</button>');
+ (classic.active?'':'<button class="minor" data-do="direct">改用手动直连</button>')+'<button class="minor" data-do="close">取消连接</button>');
 }
 function enterOnline(host,code,reuse=false){
  if(!goodCode(code)){const el=$('netNote');if(el)el.textContent='房间码应为 7 位字母或数字。';return}
- const old=data.room;
+ const old=data.room,wei=classic.savedRoom();
+ if(!host&&wei?.code===code)return resumeClassic(wei);
+ if(host&&roomMode===CLASSIC)return launchPeer(true,code);
  if(goodRoom(old)&&old.net.code===code){if(old.net.manual){resumeRoom();return}reuse=true}
  const start=()=>launchPeer(host,code,reuse?old:null);
  if(!reuse&&goodRoom(old)&&old.winner===null){
-  confirmBox('换一个房间？','新对局连接成功后会替换上次联机进度。本地对局不受影响。','继续',start,true);
+  confirmBox('换一个房间？','若加入其他技能或提子房间，将替换上次同类联机进度。经典围棋与本地对局单独保存。','继续',start,true);
  }else start();
 }
 function resumeRoom(){
  if(!goodRoom(data.room))return;
  const g=data.room;if(g.net.manual){if(g.net.host)directStart(true,true);else acceptInvitation();return}launchPeer(g.net.host,g.net.code,g);
 }
-async function launchPeer(host,code,old=null){
+function resumeClassic(wei=classic.savedRoom()){
+ if(!wei)return;
+ roomMode=CLASSIC;weiSize=wei.game.n;
+ if(wei.manual)return wei.host?directStart(true,true,wei):acceptInvitation();
+ launchPeer(wei.host,wei.code,null,wei);
+}
+function connection(host,code,old,wei,manual){
  stopLink();
- const ctx=link={host:old?old.net.host:host,code,mode:old?.mode??roomMode,n:old?.n||roomSize,steady:old?steadyGame(old):roomSteady,old,guest:old?.net.guest||freshCode(16),live:false,ready:false,other:false,lastSeen:Date.now()};
+ return link={host:old?old.net.host:host,code,manual,old,wei,mode:wei?CLASSIC:old?.mode??roomMode,
+  n:wei?.game.n||old?.n||hostSize(),steady:old?steadyGame(old):roomSteady,
+  guest:wei?.token||old?.net.guest||freshCode(16),live:false,ready:false,other:false,lastSeen:Date.now()};
+}
+async function launchPeer(host,code,old=null,wei=null){
+ const ctx=connection(host,code,old,wei,false);
  roomWait(ctx,'正在连接配对服务…');
  const fail=m=>{if(link===ctx)linkError(m)};
  try{
@@ -2050,7 +2083,7 @@ function bindConnection(ctx,conn){
  ctx.conn=conn;ctx.timeout=setTimeout(()=>{if(link===ctx&&!ctx.live)linkError('连接超时，可能是网络限制了点对点连接。')},ctx.manual?240000:22000);
  conn.on('open',()=>{
   if(link!==ctx)return;
-  if(!ctx.host)sendNet({t:'join',v:VERSION,guest:ctx.guest,id:ctx.old?.net.id||'',count:ctx.old?.net.moves.length||0,...netUndo.hello(ctx.old)});
+  if(!ctx.host)sendNet({t:'join',v:VERSION,classic:true,guest:ctx.guest,id:ctx.old?.net.id||'',count:ctx.old?.net.moves.length||0,...netUndo.hello(ctx.old)});
  });
  conn.on('data',msg=>{
   if(link!==ctx)return;
@@ -2069,13 +2102,16 @@ function makeMatch(ctx,info){
 function matchInfo(ctx,round){
  return {id:freshCode(16),round,mode:ctx.mode,n:ctx.n,steady:ctx.steady,roll:crypto.getRandomValues(new Uint32Array(1))[0]};
 }
-function showMatch(ctx,g){
+function startHeartbeat(ctx){
  clearTimeout(ctx.timeout);ctx.live=true;ctx.ready=false;ctx.other=false;ctx.lastSeen=Date.now();
  clearInterval(ctx.heartbeat);
  ctx.heartbeat=setInterval(()=>{
   if(ctx!==link||!ctx.live)return;
   if(Date.now()-ctx.lastSeen>80000||!sendNet({t:'ping'}))linkError('好友暂时离线，双方可从大厅重连。');
  },12000);
+}
+function showMatch(ctx,g){
+ startHeartbeat(ctx);
  begin(g);toast('房间 '+ctx.code+' · 你执'+(g.net.my===1?'黑，先行':'白，后行'));
 }
 function remoteMove(g,m){
@@ -2102,10 +2138,30 @@ function syncPeer(ctx,g,count,event){
  }
  return true;
 }
+function startClassic(ctx,first){
+ ctx.isClassic=true;
+ startHeartbeat(ctx);
+ classic.startRoom(ctx,first);
+}
 function netReceive(ctx,m){
  if(!m||typeof m!=='object'||m.t==='ping')return;
+ if(ctx.isClassic){
+  if(m.t==='classic'&&m.v===VERSION)classic.receive(m.payload);
+  return;
+ }
+ if(!ctx.host&&!ctx.live&&m.t==='classic'&&m.v===VERSION){
+  if(ctx.old||m.payload?.type!=='state')return linkError('房间类型与原进度不匹配。');
+  return startClassic(ctx,m.payload);
+ }
  if(m.t==='no')return linkError('房间已有玩家，或双方存档不匹配。请用原设备重连，或创建新房间。');
  if(!ctx.live&&ctx.host&&m.t==='join'){
+  if(ctx.mode===CLASSIC){
+   if(m.classic!==true||m.v!==VERSION||m.id||!goodToken(m.guest)||(ctx.wei&&ctx.wei.token!==m.guest)){
+    sendNet({t:'no'});return;
+   }
+   ctx.guest=m.guest;
+   return startClassic(ctx);
+  }
   const old=ctx.old;
   if(m.v!==VERSION||!goodToken(m.guest)||old&&(old.net.guest!==m.guest||old.net.id!==m.id)||!old&&m.id){
    sendNet({t:'no'});return;
@@ -2118,6 +2174,7 @@ function netReceive(ctx,m){
   showMatch(ctx,g);return;
  }
  if(m.t==='start'&&!ctx.host&&m.v===VERSION&&goodToken(m.id)&&[1,3,5,6].includes(m.mode)&&[9,13].includes(m.n)&&typeof m.steady==='boolean'&&Number.isSafeInteger(m.roll)&&Number.isSafeInteger(m.round)&&m.round>0){
+  if(ctx.wei||classic.active)return linkError('房主已更换棋局，请重新加入。');
   if(ctx.live&&(!ctx.ready||G.winner===null||m.round!==G.net.round+1))return;
   ctx.mode=m.mode;ctx.n=m.n;ctx.steady=m.steady;
   const old=!ctx.live&&ctx.old;
@@ -2171,9 +2228,16 @@ function roomButton(d){
   if(view==='hall'&&data.room&&!link)confirmBox('删除最近房间？','这会清除本机重连记录，好友也将无法和你续上这局。其他进度不会变化。','确认删除',()=>{delete data.room;save();render();toast('已删除房间进度')},true);
   return true;
  }
- if('netpace' in d){roomSteady=d.netpace==='1';netMenu($('roomInput')?.value?.toUpperCase());return true}
- if('netmode' in d){roomMode=+d.netmode;netMenu($('roomInput')?.value?.toUpperCase());return true}
- if('netsize' in d){roomSize=+d.netsize;netMenu($('roomInput')?.value?.toUpperCase());return true}
+ if('netpace' in d||'netmode' in d||'netsize' in d){
+  if('netpace' in d)roomSteady=d.netpace==='1';
+  if(roomModes.includes(+d.netmode))roomMode=+d.netmode;
+  if('netsize' in d){
+   const n=+d.netsize;
+   if(roomMode===CLASSIC&&window.ClassicGo.sizes.includes(n))weiSize=n;
+   else if([9,13].includes(n))roomSize=n;
+  }
+  netMenu($('roomInput')?.value||'');return true;
+ }
  return false;
 }
 function openInvitation(){
@@ -2190,7 +2254,7 @@ function openInvitation(){
  }
  const code=location.hash.slice(6).toUpperCase();
  if(location.hash.startsWith('#room=')&&goodCode(code)){
-  netMenu(code);
+  netMenu(code,true);
   try{history.replaceState(null,'',location.href.split('#')[0])}catch{}
  }
 }
@@ -2198,9 +2262,10 @@ function openInvitation(){
 // 无需房间服务器的备用方式。邀请和应答均由用户私下交换，正文不存入存档。
 function manualMenu(){
  stopLink();
- const old=data.room;
- openBox('directMenu','手动直连','<p>两人先打开同一款游戏。房主生成邀请，对方粘贴邀请后生成回信，房主填入回信即可。连接码包含网络地址信息，请只私发给好友。</p><div class="summary">'+roomSubtitle(roomMode,roomSize,roomSteady)+'<br>开新局会在连接成功后替换上次联机进度。</div>'+
+ const old=data.room,wei=classic.savedRoom();
+ openBox('directMenu','手动直连','<p>两人先打开同一款游戏。房主生成邀请，对方粘贴邀请后生成回信，房主填入回信即可。连接码包含网络地址信息，请只私发给好友。</p><div class="summary">'+roomSubtitle(roomMode,hostSize(),roomSteady)+'<br>开新局会在连接成功后替换上次联机进度。</div>'+
  '<div class="dialogActions"><button class="primary" data-do="makeOffer">我是房主</button><button data-do="pasteOffer">我是好友</button></div>'+
+ (wei?.host?'<button class="minor" data-do="weiDirectAgain">续接经典围棋 · '+wei.code+'</button>':'')+
  (goodRoom(old)&&old.net.host?'<button class="minor" data-do="directAgain">作为房主续接 '+old.net.code+'</button>':'')+'<button class="minor" data-do="online">返回房间码配对</button>');
 }
 const codeInput=(id,txt,ro=false)=>'<textarea class="manualCode" id="'+id+'" maxlength="36000" placeholder="'+txt+'" aria-label="'+txt+'" '+(ro?'readonly':'')+' spellcheck="false"></textarea>';
@@ -2238,12 +2303,16 @@ async function localCode(ctx){
  $('directHint').textContent=ctx.host?'点复制分享邀请链接，再粘贴对方的回信。保持本页开启。':'请把回信私发给房主，并保持页面打开。';
  $('copyLong').disabled=false;
 }
-async function directStart(host,resume=false){
+async function directStart(host,resume=false,wei=null){
  const incoming=host?null:parseDescription($('incoming').value,'offer');
  if(!host&&!incoming){$('directHint').textContent='邀请格式不对，请确认是同一款游戏并完整粘贴。';return}
- let old=goodRoom(data.room)&&((host&&resume)||(!host&&!data.room.net.host&&incoming.code===data.room.net.code))?data.room:null;
- stopLink();
- const ctx=link={host,old,mode:old?.mode??roomMode,n:old?.n||roomSize,steady:old?steadyGame(old):roomSteady,code:old?.net.code||incoming?.code||freshCode(),guest:old?.net.guest||freshCode(16),live:false,manual:true};
+ if(!host){
+  const prior=classic.savedRoom();
+  if(prior&&!prior.host&&prior.code===incoming.code)wei=prior;
+  if(classic.active&&!wei){$('directHint').textContent='请粘贴当前房间的新邀请。';return}
+ }
+ const old=!wei&&goodRoom(data.room)&&((host&&resume)||(!host&&!data.room.net.host&&incoming.code===data.room.net.code))?data.room:null;
+ const ctx=connection(host,wei?.code||old?.net.code||incoming?.code||freshCode(),old,wei,true);
  openBox('netwait',host?'生成邀请':'生成回信',codeInput('outgoing','正在收集连接信息…',true)+'<button class="soft" id="copyLong" disabled data-do="copyLong">复制'+(host?'邀请':'回信')+'</button><p id="directHint">请稍候…</p>'+
  (host?codeInput('incoming','粘贴好友发来的回信')+'<button class="primary netWide" data-do="acceptReply">建立直连</button>':'')+'<button class="minor" data-do="close">取消连接</button>');
  try{
@@ -2280,7 +2349,7 @@ const commands={
  classic:()=>classic.menu(),
  agreeUndo:()=>netUndo.approve(),
  direct:manualMenu,makeOffer:()=>directStart(true),pasteOffer:acceptInvitation,answerInvite:()=>directStart(false),copyLong,acceptReply,directAgain:()=>directStart(true,true),
- online:()=>netMenu(),host:()=>enterOnline(true,freshCode()),join:()=>enterOnline(false,$('roomInput').value.trim().toUpperCase()),copyInvite:copyRoom,reconnect:resumeRoom,again:agreeAgain,
+ online:()=>netMenu(),host:()=>enterOnline(true,freshCode()),join:joinRoom,reconnectClassic:()=>resumeClassic(),weiDirectAgain:()=>directStart(true,true,classic.savedRoom()),copyInvite:copyRoom,reconnect:resumeRoom,again:agreeAgain,
  close:closeBox,
  confirm:()=>{const fn=decision;closeBox();if(fn)fn()},
  mode:goHome,shop:showShop,bag:showBag,cover:toggleHand,advance:()=>{if(tower(G)&&G.run.phase==='result'&&G.winner===1){closeBox();advance()}},new:()=>startNew(chosen,difficulty,limited,chosenSize,chosenSteady),
@@ -2533,7 +2602,8 @@ $('items').onclick=()=>{if(tower(G))showBag()};
 // 只切换正在展示的棋盘。提子赛存档、技能状态和联机协议保持独立。
 let savedCapture=null;
 const classic=window.createClassicPlay({
- $,dlg,icon,stone,openBox,confirmBox,closeBox,clearPick,pos,toast,getPeer,freshCode,goodCode,goodToken,draw:paint,
+ $,dlg,icon,stone,openBox,confirmBox,closeBox,clearPick,pos,toast,goodCode,goodToken,draw:paint,
+ onlineClassic,resumeClassic,stopLink,linkError,sendClassic:payload=>sendNet({t:'classic',v:VERSION,payload}),
  mount(game){
   if(!savedCapture)savedCapture=G;
   cancelAI(true);clearTimeout(timer);hideCast();clearPick();window.inkFX?.stop(true);
