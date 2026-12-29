@@ -24,5 +24,5 @@
  document.head.appendChild(style);
  grid.insertAdjacentElement('afterend',door);
  door.dataset.gameRoute='liuguang';
- (globalThis.songyuePages??=new Map()).set('liuguang',{caption:'流光牌局',page:'./liuguang/index.html',version:'671'});
+ (globalThis.songyuePages??=new Map()).set('liuguang',{caption:'流光牌局',page:'./liuguang/index.html',version:'690'});
 })();

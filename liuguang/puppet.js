@@ -43,6 +43,9 @@ vec3 readFace(vec4 cell,vec2 bias,vec2 xy,float lod){
  return textureLod(expression,st/vec2(1536.,1024.),max(0.,lod+log2(cell.z/length(eyes.zw)))).rgb;
 }
 vec3 expressionAt(vec2 px,vec3 original,float lod){
+ // 新礼服的静态面妆直接取自主画稿，只有表演时才采样眼唇。
+ bool gown=actorId==1||actorId==2||actorId==3||actorId==5;
+ if(gown&&mouth.z<.001)return original;
  vec2 forward=normalize(eyes.zw);
  vec2 rel=px-eyes.xy;
  vec2 q=vec2(dot(rel,forward),dot(rel,vec2(-forward.y,forward.x)));
@@ -55,8 +58,18 @@ vec3 expressionAt(vec2 px,vec3 original,float lod){
  // 紫宸的月牙和眉弓由底图与眉骨驱动，换眼神时不叠第二层眉饰。
  if(actorId==5)mask*=smoothstep(-.265,-.125,q.y);
  if(mask<.001)return original;
- vec3 a=readFace(still,offsets.xy,q,lod);
+ vec3 a=gown?original:readFace(still,offsets.xy,q,lod);
  vec3 b=readFace(acting,offsets.zw,q,lod);
+ if(gown){
+  // 只在五官范围过渡，保留原画的脸型、雀斑、额饰和面颊光影。
+  vec2 eye=vec2((abs(q.x)-.49)*2.42,(q.y+.065)*2.68);
+  vec2 lip=vec2(q.x*1.61,(q.y-.99)*2.18);
+  float features=1.-smoothstep(.65,1.13,min(length(eye),length(lip)));
+  mask*=features;
+  vec3 baseTone=textureLod(paint,px/vec2(1024.,1536.),max(4.5,lod)).rgb;
+  vec3 atlasTone=readFace(still,offsets.xy,q,4.5);
+  b=clamp(b+clamp(baseTone-atlasTone,vec3(-.12),vec3(.12))*.72,0.,1.);
+ }
  float phase=mouth.z*mix(1.,1.-smoothstep(.14,.42,q.y),mouth.w);
  // 转换眼部时缩短交叉淡化，减少瞳孔重影，嘴角保持较慢过渡。
  float eyeBand=1.-smoothstep(.14,.35,abs(q.y));

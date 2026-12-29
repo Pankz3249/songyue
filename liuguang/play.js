@@ -70,7 +70,7 @@ function asset(name){
   const tag=document.createElement('script');
   tag.onload=()=>{tag.remove();resolve()};
   tag.onerror=()=>{tag.remove();reject(Error('Missing '+name))};
-  tag.src=name+'.js?v=670';document.head.appendChild(tag)
+  tag.src=name+'.js?v='+(name==='expressions'?'670':'690');document.head.appendChild(tag)
  })
 }
 function releaseHD(){
@@ -472,7 +472,9 @@ window.addEventListener('keydown',e=>{
 function load(name,embedded=false){
  return new Promise((resolve,reject)=>{
   const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;
-  img.src=embedded?name:name+'.webp?v='+(name.startsWith('mobile-')?'671':'660')
+  // 只更新更换了立绘的图集和单人图，继续复用原桌景、牌面缓存。
+  const version=/^mobile-(?:start|cast[1235])$/.test(name)?'690':name.startsWith('mobile-')?'671':'660';
+  img.src=embedded?name:name+'.webp?v='+version
  })
 }
 async function desktopImages(){
