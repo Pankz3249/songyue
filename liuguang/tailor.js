@@ -57,16 +57,22 @@ function skin(r,x,y,part,s){
   }
   if(F&&y>433&&y<r.band+25){
    const [a,b]=r.chest,mid=(a[0]+b[0])/2;
-   const f=blend(x,mid-35,mid+35),sel=blend(y,456,579)*(1-blend(y,r.band-55,r.band+17));
    const u=sat((x-a[0])/(b[0]-a[0]));
-   const q=sel*(1-blend(a[0]-x,a[2]*.62,a[2]*1.18))*(1-blend(x-b[0],b[2]*.65,b[2]*1.16));
-   const cloth=blend(y,a[1]*(1-u)+b[1]*u-39,r.band-30)*.78;
+   const cy=a[1]*(1-u)+b[1]*u,fit=r.support;
+   const f=blend(x,mid-42,mid+42);
+   // 锁骨和下围是固定边。软缎的重叠褶子比有衬的胸衣更贴近下摆。
+   const sel=fit?blend(y,cy-186,cy-43)*(1-blend(y,cy+42,r.band+19)):
+     blend(y,456,579)*(1-blend(y,r.band-55,r.band+17));
+   const q=sel*(1-blend(a[0]-x,a[2]*.57,a[2]*1.21))*(1-blend(x-b[0],b[2]*.58,b[2]*1.2));
+   const cloth=fit?blend(y,cy-58,cy+72)*(.48+.49*fit.drape):blend(y,cy-39,r.band-30)*.78;
    for(const k in w)w[k]*=1-q;
    w[30]=q*(1-f)*(1-cloth);w[31]=q*(1-f)*cloth;
    w[32]=q*f*(1-cloth);w[33]=q*f*cloth
   }
   const lateral=abs(x-r.hip[0]);
-  const drape=blend(y,r.hip[1]-108,1480)*(.23+.77*blend(lateral,95,265));
+  let drape=blend(y,r.hip[1]-108,1480)*(.23+.77*blend(lateral,95,265));
+  // 短裙及短裤以下为贴身袜面，避免纹样跟随裙摆飘动。
+  if(r.support)drape*=.32*(1-blend(y,1230,1350));
   const skirt=(x<r.hip[0]?15:20);
   to(skirt,drape);to(skirt+1,drape*blend(y,r.hip[1],1340));to(skirt+2,drape*blend(y,1250,1540));
   to(25,bell((x-r.pin[0])/43,(y-r.pin[1]-52)/(F?37:108))*.77)
@@ -90,9 +96,11 @@ function bodyDepth(r,x,y,z){
   let crown=0;
   for(const [cx,cy,w,h] of r.chest){
    const radius=((x-cx)/w)**2+((y-cy)/h)**2;
-   crown=max(crown,121*max(0,1-radius*.77)**.69+107)
+   const lobe=r.support?124*max(0,1-radius*.66)**1.23+116:121*max(0,1-radius*.77)**.69+107;
+   crown=max(crown,lobe)
   }
-  const v=blend(y,433,567)*(1-blend(y,724,r.band+14));
+  const v=r.support?blend(y,r.neck[1],r.chest[0][1]-60)*(1-blend(y,r.chest[0][1]+44,r.band+14)):
+   blend(y,433,567)*(1-blend(y,724,r.band+14));
   z+=v*max(0,crown-z)*blend(crown,107,130)
  }
  // The two leg volumes diverge beneath the wrap. Long vertical folds sit on the silk.
@@ -125,14 +133,25 @@ function front(r,x,y){
   const first=rows[0][0],last=rows[rows.length-1][0];
   if(y<first-68||y>last+76)return;
   if(fore&&y<first+24)[left,right]=section(rows,first+24);
+  if(fore&&r.support&&y>last-50)[left,right]=section(rows,last-50);
   if(free&&y>last-118)[left,right]=section(rows,last-118);
   const edge=min(x-left,right-x);
   const rise=blend(y,first-(fore?70:32),first+(fore?0:85));
   const fall=1-blend(y,last-(free?56:37),last+(free?32:44));
-  const area=blend(edge,fore?-54:free?-58:-37,fore?3:free?-2:16);
+  // 持牌手和牌角以外是透明边距，也应随同一前臂运动。
+  // 若在透明边界退回披帛权重，投牌时会从指尖或袖口拉出细长三角形。
+  const armEdge=s===1?x-left:right-x;
+  const area=fore&&r.support?blend(armEdge,-50,-19):blend(edge,fore?-54:free?-58:-37,fore?3:free?-2:16);
   const rad=min(max(0,right-left)*.49,r.chest?68:99);
   const reach=fore?1-.84*(1-blend(y,r.arm[3][1],r.arm[2][1])):1;
-  union(part,amount*area*rise*fall,center+rad*reach*radius(left,right))
+  if(fore&&r.support){
+   // 保持腕骨至肘关节连续截面，卡片上沿和手背不经过透明区的折叠。
+   const fade=1-blend(y,last-4,last+60);
+   const depth=226-124*blend(y,r.arm[2][1]-12,r.arm[1][1]+18);
+   const width=max(1,right-left),d=(2*x-left-right)/width;
+   const bulge=blend(y,r.arm[3][1]-30,r.arm[2][1]+42)*28*exp(-1.15*d*d);
+   union(part,amount*area*rise*fade,depth+bulge)
+  }else union(part,amount*area*rise*fall,center+rad*reach*radius(left,right))
  }
  if(play){
   limb(r.high,'arm',14+blend(y,r.arm[0][1],r.arm[1][1])*79,1-.80*coreWeight);

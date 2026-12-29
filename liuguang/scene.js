@@ -438,10 +438,10 @@ function render(c,W,H,images,s,t,world){
    line(y+gap,[['demo-shock','惊讶'],['demo-play','演示出牌','gold'],['demo-spring','回弹演示']]);
    line(y+gap*2,[['closeup',s.closeup?'还原视角':'人物特写',s.closeup?'on':''],
     ['bones',s.bones?'隐藏骨架':'显示骨架',s.bones?'on':''],
-    ['motion','动态 · '+['轻柔','自然','明显'][s.motion??1],'','切换随动强度并演示']]);
+    ['motion','动态 · '+['轻柔','自然','明显'][s.motion??1],'','切换随动强度并重播出牌']]);
    if(horizontal){
     const info=s.bones?(L.actors[v.model].chest?'金色 主骨  ·  青色 衣饰  ·  珊瑚色 胸部':'金色 主骨  ·  青色 衣饰'):
-     (s.pixels?s.pixels+'   /   ':'')+'实时 3D  ·  牌桌上可点角色互动';
+     (s.pixels?s.pixels+'   /   ':'')+'实时 3D  ·  切换动态可重播出牌';
     text(info,base,y+gap*2+min(H*.093,69),H<650?12:14,dim,500,'center',sans,row)
    }
   }else btn('cast3d',s.loading?'正在载入模型…':s.reason?'3D 暂不可用 · 重试':'开启 3D 动作',base-row/2,end-21,row,42,s.loading?'off':'gold',15);

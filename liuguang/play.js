@@ -70,7 +70,7 @@ function asset(name){
   const tag=document.createElement('script');
   tag.onload=()=>{tag.remove();resolve()};
   tag.onerror=()=>{tag.remove();reject(Error('Missing '+name))};
-  tag.src=name+'.js?v='+(name==='expressions'?'670':'690');document.head.appendChild(tag)
+  tag.src=name+'.js?v=6100';document.head.appendChild(tag)
  })
 }
 function releaseHD(){
@@ -283,7 +283,7 @@ function click(id){
  else if(id==='bones'){s.bones=!s.bones}
  else if(id==='motion'){
   s.motion=(s.motion+1)%3;
-  s.demo={kind:'spring',start:clock};settings()
+  s.demo={kind:'play',start:clock};settings()
  }else if(/^greet[1-7]$/.test(id)){
   const slot=Number(id.slice(-1)),i=s.react?.slot===slot?(s.react.i+1)%4:0;
   s.react={slot,i,kind:['wink','glance','smile','spring'][i],start:clock};
@@ -473,7 +473,7 @@ function load(name,embedded=false){
  return new Promise((resolve,reject)=>{
   const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;
   // 只更新更换了立绘的图集和单人图，继续复用原桌景、牌面缓存。
-  const version=/^mobile-(?:start|cast[1235])$/.test(name)?'690':name.startsWith('mobile-')?'671':'660';
+  const version=/^mobile-(?:start|cast[123])$/.test(name)?'6100':name==='mobile-cast5'?'690':name.startsWith('mobile-')?'671':'660';
   img.src=embedded?name:name+'.webp?v='+version
  })
 }

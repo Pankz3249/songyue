@@ -188,7 +188,11 @@ function animate(k,fx){
  const accent=played?hues[s.g.colour]:gold;
  let label='';
  if(played){
-  const split=e.got.length?.395:.54,u=clamp(p/split),v=clamp((p-split)/(1-split));
+  const split=e.got.length?.395:.54;
+  // 对手先伸手再放牌；落点和音效沿用原时刻。玩家拖出的牌从手指位置立即出发。
+  const release=k.world&&e.by!==s.view?L.releaseAt(fx.duration,e.got.length):0;
+  if(p<release)return;
+  const u=clamp((p-release)/(split-release)),v=clamp((p-split)/(1-split));
   const lift=fx.source?top.w*.105:min(H*.117,top.w*.75);
   if(u<1&&!k.world)trail(k,start,stop,u,lift,accent);
   const at=arc(start,stop,u,lift),face=e.by===s.view&&!s.gate;

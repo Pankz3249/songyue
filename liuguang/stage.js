@@ -379,9 +379,12 @@ function portrait(w,h,s,t){
  const wide=w/h>=1.09,model=L.cast[s.actor??3].model;
  const tall=h>w*1.76;
  const close=s.closeup&&s.fxOn;
+ const fitted=!!L.actors[model].support;
+ const windowTop=tall?87:52,windowEnd=h-(s.fxOn?192:125);
  const size=close?(wide?min(1.82*h,w*1.16):min(w*2.37,(h-150)*1.76)):
+  fitted&&!wide?max(72,min(w*1.43,windowEnd-windowTop)):
   wide?min(w*.82,h*.99):min(w*1.46,h-(s.fxOn?(tall?292:214):(tall?215:126)));
- const top=close?(wide?-size*.065:46-size*.063):wide?h*.012:tall?max(h*.135,h-size-(s.fxOn?184:110)):max(42,(h-size-164)*.5);
+ const top=close?(wide?-size*.065:46-size*.063):wide?h*.012:fitted?windowTop+max(0,windowEnd-windowTop-size)*.6:tall?max(h*.135,h-size-(s.fxOn?184:110)):max(42,(h-size-164)*.5);
  const x=(wide?w*(close?.265:.304):w*.5)-(close?(L.actors[model].face[0]-512)*size/1536:0),y=top+size*.5;
  const act=s.fxOn?s.demo:null,duration=L.durationFor(act?.kind),p=act?(t-act.start)/duration:2;
  const test=p>=0&&p<1?act.kind:null;
@@ -467,12 +470,12 @@ function studio(canvas,images,failed){
    if(focus){
     // Let a real double-sided sample card leave the grip, then fall past the lens.
     if(s.demo?.kind==='play'){
-     const p=(t-s.demo.start-345)/878;
+     const p=(t-s.demo.start-L.demoRelease)/765;
      if(p>=0&&p<1){
       const [x,y]=[focus.grip,focus.cardY],dir=Math.sign(x-.5);
       const span=focus.w,turn=ramp(p,.06,.84);
-      const sx=focus.x+span*(x-.5+dir*.073*sin(p*PI*1.38));
-      const sy=focus.y+span*(y-.45-.17*p+1.54*p*p);
+      const sx=focus.x+span*(x-.5+dir*(.065*sin(PI*p)-.23*p*p));
+      const sy=focus.y+span*(y-.5+.09*p+1.39*p*p);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       card([31,77,6,52,81,42,19][focus.model],sx,sy,span*(.061+.186*turn),dir*(.3-.97*p),
        {kind:'air',bend:.055,lift:.39+.68*turn,pitch:.11+.51*p,yaw:PI*(1-turn)})

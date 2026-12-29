@@ -8,8 +8,8 @@ const pulse=(t,a,b,c,d)=>ramp(t,a,b)*(1-ramp(t,c,d));
 const rigs=new WeakMap();
 // 静候出牌时的点头、侧转、歪头角度。演示和出牌时逐渐交还给动作本身。
 const resting=[
- [0,0,0],[-.018,.023,-.038],[.032,-.046,.064],
- [.042,0,.104],[0,0,0],[-.047,-.084,.023],[0,0,0]
+ [0,0,0],[-.012,.009,.017],[.013,-.028,.026],
+ [.008,.007,.003],[0,0,0],[-.047,-.084,.023],[0,0,0]
 ];
 function init(id){
  const n=L.actors[id].joints.length;
@@ -49,6 +49,9 @@ function acceleration(state,index,xyz){
  }
  old.xyz=xyz;return old.a
 }
+// 出牌起手、指尖放牌和落桌共用这一时序。快速局优先给飞牌保留时间。
+L.demoRelease=345;
+L.releaseAt=(duration,draw)=>min(draw ? .195 : .26,208/duration);
 function step(st,t,cue){
  const {id,x,v,matrix:m}=st,r=L.actors[id],sgn=r.arm[4][0]>512?1:-1;
  const {role,shock,smile,p,side,beat,follow,lookX,lookY,slot}=cue;
@@ -59,7 +62,12 @@ function step(st,t,cue){
  const bounce=mood==='spring'?pulse(p,.01,.135,.165,.36)-.69*pulse(p,.24,.43,.46,.73):0;
  const breathe=sin(t*(1.79+.042*id)+slot*2.2+id*.39);
  const shift=sin(t*1.11+.83*id+slot*.72);
- const play=role?pulse(p,.055,.265,.395,.775)-.20*pulse(p,0,.075,.085,.19):0;
+ // 身体先略微蓄力，重心到达前侧时放牌。收手稍早于上身回正。
+ const ms=p*cue.duration,release=cue.release||200;
+ const wind=role?pulse(ms,0,release*.29,release*.33,release*.68):0;
+ const drive=role?pulse(ms,.31*release,.85*release,release*1.13,min(cue.duration*.98,release+476)):0;
+ const play=drive-.23*wind;
+ const sweep=role?pulse(ms,.37*release,.92*release,release*1.04,min(cue.duration*.89,release+306))-.22*wind:0;
  const hit=shock?pulse(p,.23+beat*.015,.455+beat*.013,.61,.935):0;
  const laugh=smile?pulse(p,.04,.30,.67,.97):0;
  // 胸廓的先行运动和回位决定随动骨的惯性。各个角色保留自己的节拍。
@@ -75,27 +83,27 @@ function step(st,t,cue){
   x[i]=clamp(q,-limit,limit);v[i]=q===x[i]?next:next*.18;
   return x[i]
  }
- const lean=spring(0,.134*play-.129*hit-.059*laugh+.016*breathe+.115*flourish+.08*bounce,18,.84);
- const twist=spring(1,turn*(.068*attention+.084*glance-.04*wink)-.047*sgn*play+.023*shift+.047*lookX,17,.85);
- const roll=spring(2,turn*(.037*play-.035*hit+.03*laugh+.062*flourish)+.013*shift,18,.74);
- const push=spring(3,play+.23*hit+.18*laugh+.14*wink-.1*glance+.024*breathe,24,.77);
- const flick=spring(4,-.209*play+.086*hit-.013*v[3]+.012*shift,27,.72);
+ const lean=spring(0,.16*play-.129*hit-.059*laugh+.016*breathe+.115*flourish+.08*bounce,18,.84);
+ const twist=spring(1,turn*(.068*attention+.084*glance-.04*wink)-.075*sgn*play+.023*shift+.047*lookX,17,.85);
+ const roll=spring(2,turn*(.05*play-.035*hit+.03*laugh+.062*flourish)+.013*shift,18,.74);
+ const push=spring(3,sweep+.23*hit+.18*laugh+.14*wink-.1*glance+.024*breathe,30,.74);
+ const flick=spring(4,-.29*sweep+.086*hit-.018*v[3]+.012*shift,36,.70);
  const [nod,yaw,rollHead]=resting[id],rest=1-max(wink,glance,hush,play,hit,laugh,Math.abs(bounce));
  const head=spring(5,nod*rest+.10*play-.134*hit-.084*laugh-.13*flourish+.018*breathe+.045*lookY-.018*v[0],20,.76);
  const gaze=spring(6,yaw*rest-side*.076+turn*(.07*attention-.145*glance+.082*wink)+.084*lookX+.016*shift,18,.74);
  const tilt=spring(7,rollHead*rest+turn*(.062*play-.079*hit+.094*laugh+.154*wink-.084*glance+.08*hush)+.021*shift,21,.71);
- const hop=spring(8,pace*(30*play-36*hit+6*breathe+3.5*settle+11*laugh*sin(p*24)+
+ const hop=spring(8,pace*(34*play-36*hit+6*breathe+3.5*settle+11*laugh*sin(p*24)+
    25*wink-18*glance+18*hush+43*bounce),25,.56);
  const smileWeight=spring(9,laugh,26,.81),shockWeight=spring(10,hit,24,.81);
  const hip=spring(11,.005*shift-roll*.34,12,.77);
  bone(st,0,0,-.13*twist,hip,5*shift+4*flourish,hop*.10,0);
  bone(st,1,-lean*.43,twist*.48,roll*.46,0,hop*.29,0);
- bone(st,2,-lean*.57,twist*.52,roll*.54,-sgn*play*8,hop*.61,play*12);
+ bone(st,2,-lean*.57,twist*.52,roll*.54,-sgn*push*15,hop*.61,push*17);
  bone(st,3,head*.4,gaze*.33,tilt*.48);
  bone(st,4,head*.6,gaze*.67,tilt*.52);
- bone(st,5,-.108*push,sgn*.04*push,sgn*.048*push);
- bone(st,6,-.205*push,-sgn*.048*push,-sgn*.055*push,0,6*push,0);
- bone(st,7,-.15*flick,sgn*.16*flick,sgn*.54*flick);
+ bone(st,5,-.14*push,sgn*.035*push,sgn*.069*push,0,8*push,12*push);
+ bone(st,6,-.225*push,-sgn*.053*push,-sgn*.135*push,0,9*push,0);
+ bone(st,7,-.22*flick,sgn*.18*flick,sgn*.43*flick);
  bone(st,8,.028*lean,0,roll*-.43);
  bone(st,9,lean*.17,0,hip*.93);bone(st,10,0,0,hip);
  bone(st,11,0,sgn*.29*flick,sgn*.12*flick);
@@ -125,32 +133,51 @@ function step(st,t,cue){
   bone(st,28+j,0,0,0,0,1.8*smileWeight-3.3*shockWeight+wink*(j?3:-2))
  }
  if(!r.chest)return;
- // Paired, supported soft tissue. Translational inertia plus weak transverse coupling.
- // The fitted satin follows each support, with an extra shorter, stiffer response at its edge.
+ // 两侧在胸廓局部坐标内独立求解。取同一时间点的位移做横向耦合，
+ // 避免先计算的一侧对另一侧产生额外的相位偏差。
+ const fit=r.support||{frequency:16,damping:.36,carry:.93,seam:25,drape:.65};
+ const dx=x[48]-x[40],dy=x[49]-x[41],dz=x[50]-x[42];
+ const localAccel=(a,k,axis)=>{
+  const off=16*k+4*axis;
+  return a[0]*m[off]+a[1]*m[off+1]+a[2]*m[off+2]
+ };
  for(let j=0;j<2;j++){
-  const k=30+j*2,i=40+j*8,other=40+(1-j)*8;
-  const [cx,cy]=r.chest[j],a=acceleration(st,k,transform(m,2,cx,cy,196));
-  const w=([0,15.4,16.4,14.7,0,15.7][id])*(j?.979:1.021);
-  const coupling=49*(x[other+1]-x[i+1]);
-  const u=spring(i,-roll*19,w,.38,-gain*.85*a[0]+38*(x[other]-x[i]),18);
-  // 将重心前倾、呼吸和垂直加速度投到随动方向。软限位避免衣襟翻折。
-  const h=spring(i+1,lean*19+gain*2.2*breathe,w,.285,
-   -gain*(1.03*a[1]+.15*a[2])+coupling,39);
-  const z=spring(i+2,-h*.31,w*1.14,.40,-gain*.54*a[2],21);
-  const travel=34*Math.tanh(h/34);
-  bone(st,k,-travel*.0011,u*.00083,u*.00051,u,travel,z);
-  const b=at(k+1);
-  const seam=spring(i+3,0,23,.46,-.63*b[1],8.4);
-  const lateral=spring(i+4,0,26,.56,-.55*b[0],5.7);
-  bone(st,k+1,seam*.001,0,0,lateral,seam,-seam*.38)
+  const k=30+j*2,i=40+j*8,d=j?1:-1;
+  const [cx,cy,rx,ry]=r.chest[j];
+  const a=acceleration(st,k,transform(m,2,cx,cy,203));
+  const ax=localAccel(a,2,0),ay=localAccel(a,2,1),az=localAccel(a,2,2);
+  // 持牌侧随肩部先行。衣料支撑、质量和阻尼决定每个人的回稳时间。
+  const lifted=d===sgn,arm=lifted?push:0,brace=1+.084*arm;
+  const w=fit.frequency*brace*clamp(Math.sqrt(118/ry),.94,1.07)*(lifted?1.018:.988);
+  const damp=fit.damping+.051*arm;
+  const inertia=fit.carry*gain;
+  const sway=spring(i,-m[33]*24-3*d*arm,w*1.11,damp+.095,
+   -inertia*.63*ax-d*56*dx,32);
+  const vertical=spring(i+1,19*lean-4*arm+1.25*breathe,w,damp,
+   -inertia*(.93*ay+.14*az)-d*44*dy,68);
+  const front=spring(i+2,lean*36-vertical*.19,w*1.23,damp+.09,
+   -inertia*.43*az-d*31*dz,37);
+  // 平滑限制位移。向下运动时体积向前下方转移，根部保持贴合。
+  const slack=ry*(.28+.082*fit.drape),travel=slack*Math.tanh(vertical/slack);
+  const u=rx*.14*Math.tanh(sway/(rx*.14)),z=21*Math.tanh(front/21);
+  bone(st,k,-travel*.00125,u*.0012,u*.00062,u,travel*.9,z);
+  // 贴身衣料由下围锚点驱动，附加独立的短行程回弹，避免饰物穿入身体。
+  const b=at(k+1),cloth=fit.drape*gain;
+  const hem=spring(i+3,0,fit.seam,.53,-.54*cloth*localAccel(b,k,1),11);
+  const sidePull=spring(i+4,0,fit.seam*1.07,.58,-.41*cloth*localAccel(b,k,0),6);
+  bone(st,k+1,hem*.0013,0,0,sidePull,hem,-hem*.33)
  }
 }
 function simulate(st,t,cue){
  if(st.t===t)return st;
  if(st.t===undefined||t<st.t||t-st.t>350){
-  Object.assign(st,init(st.id));st.t=t;step(st,t/1000,cue);return st
+  Object.assign(st,init(st.id));st.t=t;st.flight=null;
+  // 新上桌和切回前台先预热骨骼，防止第一帧被当作突然加速。
+  const idle={...cue,p:0,role:false,shock:false,smile:false,follow:false,mood:''};
+  for(let j=36;j>0;j--)step(st,t/1000-j*dt,idle);
+  step(st,t/1000,cue);return st
  }
- st.left+=min(.12,(t-st.t)/1000);st.t=t;
+ st.left+=(t-st.t)/1000;st.t=t;
  while(st.left>=dt-1e-9){
   st.left-=dt;
   step(st,t/1000-st.left,{...cue,p:max(0,cue.p-st.left*1000/cue.duration)})
@@ -158,7 +185,7 @@ function simulate(st,t,cue){
  return st
 }
 // 手动演示、实战牌型反馈和待机眨眼共享表情时间轴。屏幕重绘不推进模拟。
-const durationFor=k=>({glance:2390,hush:1920,smile:1780,wink:1700,spring:1810,shock:1640})[k]||1460;
+const durationFor=k=>({glance:2390,hush:1920,smile:1780,wink:1700,play:1580,spring:1810,shock:1640})[k]||1460;
 L.durationFor=durationFor;
 // 按人物偏好交替响应连续出牌，不让同桌牌友同步表情。
 const manners=[
@@ -198,10 +225,17 @@ function pose(s,t,slot,id,side,beat,role,shock,smile,ev=s.fx){
   const phase=(t+id*437+slot*289)%(3410+id*162);
   if(phase<174){face=3;mix=pulse(phase,0,66,90,174)}
  }
- const gain=[.42,1,1.55][s.motion??1]??1;
- simulate(st,t,{slot,side,beat,role,shock,smile,p,duration,mood:role?'play':mood,gain,
+ const gain=[.36,1,1.52][s.motion??1]??1;
+ const release=inGallery?L.demoRelease:duration*L.releaseAt(duration,ev?.ev?.got?.length);
+ simulate(st,t,{slot,side,beat,role,shock,smile,p,duration,release,mood:role?'play':mood,gain,
   follow:role||played,lookX:inGallery?s.lookX||0:(s.lookX||0)*.45,lookY:inGallery?s.lookY||0:0});
- const c=transform(st.matrix,11,...grip,235);
+ let c=transform(st.matrix,11,...grip,235);
+ // 记录离手时的模型坐标。收手和窗口缩放都不能把空中的牌拉回去。
+ if(role&&p*duration>=release){
+  const token=inGallery?s.demo:ev;
+  if(st.flight?.token!==token)st.flight={token,c};
+  c=st.flight.c;
+ }else st.flight=null;
  return {...frame,grip:.5+(c[0]-512)/1536,cardY:c[1]/1536,matrix:st.matrix,face,mix,blink:!mood,mood}
 }
 L.rig={init,simulate,pose,transform};
