@@ -68,7 +68,7 @@ function loadStudio(){
    const tag=document.createElement('script');
    tag.onload=()=>{tag.remove();resolve()};
    tag.onerror=()=>{tag.remove();reject(Error('Missing '+name))};
-   tag.src=name+'.js?v=660';document.head.appendChild(tag)
+   tag.src=name+'.js?v=670';document.head.appendChild(tag)
   })
  }
  pending=Promise.all([asset('studio'),asset('expressions')]).then(()=>{

@@ -946,7 +946,7 @@ const center=k=>[offset+col(k)*space,offset+row(k)*space];
 // All game coordinates remain in the original 1200-unit space.
 // Allocate the physical buffers only when a match is actually visible.
 let backing=null, surfaceSize=0, surfaceGrid=0;
-const table=window.SongStoneTable?.mount(canvas,$('stoneStage'),paint,activeFX,effectAudio,toast);
+const table=window.SongStoneTable?.mount(canvas,$('stoneStage'),paint,activeFX,effectAudio,toast,{anchored:true});
 let useMesh=false;
 const pieceSprites=[],shell=$('goShell');
 shell?.addEventListener('load',()=>{
@@ -1053,6 +1053,7 @@ function drawStone(k,p){
   if(!useMesh)table.flat(ctx,x,y,r,pose);
  }
  stoneBase(x,y,r,p,k,pose);
+ if(!useMesh&&ctx.globalAlpha>=.99)table?.light?.(ctx,x,y,r,p);
  if(pose&&!useMesh)ctx.restore();
  if(G.last.includes(k))circle(ctx,x,y,r*.22,p===1?'#ffd085':'#c04124');
 }
@@ -1328,6 +1329,10 @@ function effectAudio(){
  if(audio.state==='suspended'||audio.state==='interrupted')audio.resume().catch(()=>{});
  return audio;
 }
+// 开局按钮或开启体感的点击可以解锁音频，传感器事件本身不能。
+window.addEventListener('click',()=>{
+ if(view==='game'&&audio?.state!=='running')try{effectAudio()}catch{}
+},{passive:true});
 function tone(n,len=.16,delay=0,kind='sine'){
  try{
   if(!effectAudio())return;

@@ -6,6 +6,11 @@ const clamp=(v,a,b)=>min(b,max(a,v)),dt=1/120;
 const ramp=(x,a,b)=>{const q=clamp((x-a)/(b-a),0,1);return q*q*q*(q*(q*6-15)+10)};
 const pulse=(t,a,b,c,d)=>ramp(t,a,b)*(1-ramp(t,c,d));
 const rigs=new WeakMap();
+// 静候出牌时的点头、侧转、歪头角度。演示和出牌时逐渐交还给动作本身。
+const resting=[
+ [0,0,0],[-.018,.023,-.038],[.032,-.046,.064],
+ [.042,0,.104],[0,0,0],[-.047,-.084,.023],[0,0,0]
+];
 function init(id){
  const n=L.actors[id].joints.length;
  return {id,matrix:new Float32Array(n*16),local:new Float32Array(n*7),
@@ -75,9 +80,10 @@ function step(st,t,cue){
  const roll=spring(2,turn*(.037*play-.035*hit+.03*laugh+.062*flourish)+.013*shift,18,.74);
  const push=spring(3,play+.23*hit+.18*laugh+.14*wink-.1*glance+.024*breathe,24,.77);
  const flick=spring(4,-.209*play+.086*hit-.013*v[3]+.012*shift,27,.72);
- const head=spring(5,.10*play-.134*hit-.084*laugh-.13*flourish+.018*breathe+.045*lookY-.018*v[0],20,.76);
- const gaze=spring(6,-side*.076+turn*(.07*attention-.145*glance+.082*wink)+.084*lookX+.016*shift,18,.74);
- const tilt=spring(7,turn*(.062*play-.079*hit+.094*laugh+.154*wink-.084*glance+.08*hush)+.021*shift,21,.71);
+ const [nod,yaw,rollHead]=resting[id],rest=1-max(wink,glance,hush,play,hit,laugh,Math.abs(bounce));
+ const head=spring(5,nod*rest+.10*play-.134*hit-.084*laugh-.13*flourish+.018*breathe+.045*lookY-.018*v[0],20,.76);
+ const gaze=spring(6,yaw*rest-side*.076+turn*(.07*attention-.145*glance+.082*wink)+.084*lookX+.016*shift,18,.74);
+ const tilt=spring(7,rollHead*rest+turn*(.062*play-.079*hit+.094*laugh+.154*wink-.084*glance+.08*hush)+.021*shift,21,.71);
  const hop=spring(8,pace*(30*play-36*hit+6*breathe+3.5*settle+11*laugh*sin(p*24)+
    25*wink-18*glance+18*hush+43*bounce),25,.56);
  const smileWeight=spring(9,laugh,26,.81),shockWeight=spring(10,hit,24,.81);

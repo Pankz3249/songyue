@@ -322,12 +322,12 @@ function landing(ms,seed){
  const rebound=t<.075 ? .083*4*(t/.075)*(1-t/.075) : 0;
  return [fall*1.38+rebound,angle*cos(axis),angle*sin(axis)]
 }
-function poseAt(k,x,y,m,start,now){
+function poseAt(k,x,y,m,start,now,anchored){
  const seed=((k*919+113)%197)/197;
  const [h,ax,ay]=start===undefined?[0,0,0]:landing(now-start,seed);
- // 指针靠近时朝它轻移。手机以入局时的持握姿态为零点。
+ // 围棋把光源与棋子姿态分开，落子和剧烈晃动仍走原来的物理轨迹。
  const dx=m.x-m.weight*(x/600-1),dy=m.y-m.weight*(y/600-1);
- const scale=(1+.09*(seed-.5))/max(1,Math.hypot(dx,dy));
+ const scale=anchored?0:(1+.09*(seed-.5))/max(1,Math.hypot(dx,dy));
  const u=dx*scale,v=dy*scale;
  const lift=m.lift*(.9+.18*seed),drift=.96+.08*seed;
  let rx=ax-.13*v+m.tip*cos(seed*2*PI),ry=ay-.13*u+m.tip*sin(seed*2*PI);
@@ -365,14 +365,14 @@ function flat(ctx,x,y,r,pose){
  ctx.rotate(-angle);ctx.translate(-x,-y)
 }
 // 只观察已经提交的棋谱。预览、AI 试算、重绘、读档和悔棋均不触发碰撞。
-function mount(board,layer,repaint,enabled,getAudio,notify){
+function mount(board,layer,repaint,enabled,getAudio,notify,{anchored=false}={}){
  const reduce=root.matchMedia('(prefers-reduced-motion: reduce)');
  const falls=new Map(),sound=root.createStoneSound?.(getAudio);
  let driver=null,failed=!layer,live=false,dim=0,n=0,step=1,job=0,key='',items=[];
  let owner=null,last=null,count=0,state=[],now=0,frame,dirty=true;
  const visible=()=>!document.hidden&&!root.songyueBoss?.hidden;
  const motion=()=>visible()&&!reduce.matches&&enabled();
- const input=root.createStoneMotion?.(board,()=>{dirty=true;schedule()},notify)
+ const input=root.createStoneMotion?.(board,()=>{dirty=true;schedule()},notify,anchored)
   ||{enable(){},frame:()=>({x:0,y:0,weight:0,sx:0,sy:0,lift:0,tip:0})};
  function schedule(){
   if(!job&&owner&&visible())job=requestAnimationFrame(()=>{job=0;if(owner&&visible())repaint()})
@@ -432,6 +432,12 @@ function mount(board,layer,repaint,enabled,getAudio,notify){
    if(!animate)falls.clear();
    for(const [k,t] of falls)if(now-t>=settled||!state[k])falls.delete(k);
    frame=input.frame(now);
+   // 每次触盘混音一次，不随帧率或棋子数重复播放。仅统计已落盘的实子。
+   if(anchored&&frame.impact){
+    let black=0,white=0;
+    for(const p of state){if(p===1)black++;else if(p===2)white++}
+    if(black+white)sound?.rattle?.(black,white,frame.impact)
+   }
    if(falls.size||frame.moving)schedule();
    if(failed)return false;
    try{
@@ -443,10 +449,32 @@ function mount(board,layer,repaint,enabled,getAudio,notify){
    }catch(error){disable(error);return false}
   },
   pose(k,x,y,p,a){
-   if(a<.99||state[k]!==p||!(frame.x||frame.y||frame.weight||frame.lift||frame.tip||frame.sx||frame.sy||falls.has(k)))return null;
-   return poseAt(k,x,y,frame,falls.get(k),now)
+   if(a<.99||state[k]!==p)return null;
+   const follow=!anchored&&(frame.x||frame.y||frame.weight);
+   if(!(follow||frame.lift||frame.tip||frame.sx||frame.sy||falls.has(k)))return null;
+   return poseAt(k,x,y,frame,falls.get(k),now,anchored)
   },
   flat,
+  // 平面模式下保留原纹理，只在轮廓内部叠加移动的反光和背光。
+  light(ctx,x,y,r,p){
+   const u=frame.x,v=frame.y;
+   if(!anchored||!(u||v))return;
+   const strength=min(1,Math.hypot(u,v));
+   ctx.save();
+   ctx.translate(x,y);ctx.scale(r,r);
+   ctx.globalAlpha*=strength;
+   ctx.beginPath();ctx.arc(0,0,.982,0,PI*2);
+   const shadow=ctx.createLinearGradient(-u,-v,u,v);
+   shadow.addColorStop(0,p===1?'#070c1670':'#372e273f');
+   shadow.addColorStop(.58,'#14203600');
+   shadow.addColorStop(1,'#fff4da2e');
+   ctx.fillStyle=shadow;ctx.fill();
+   const a=-.26+.36*u,b=-.31+.33*v;
+   const spot=ctx.createRadialGradient(a,b,0,a,b,.43);
+   spot.addColorStop(0,p===1?'#fffdf1ae':'#fffffff2');
+   spot.addColorStop(.32,'#ecf5ff4d');spot.addColorStop(1,'#e2efff00');
+   ctx.fillStyle=spot;ctx.fill();ctx.restore()
+  },
   add(k,x,y,p,a,pose){items.push({k,x,y,p,a,pose})},
   finish(){
    if(!live)return;

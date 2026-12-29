@@ -7,12 +7,16 @@ function screenXY(x,y){
  const a=(root.screen?.orientation?.angle??root.orientation??0)*rad;
  return [x*cos(a)+y*sin(a),y*cos(a)-x*sin(a)]
 }
-root.createStoneMotion=function(board,wake,notify){
+root.createStoneMotion=function(board,wake,notify,anchored=false){
  const control=document.getElementById('motionSwitch');
  const mobile=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches;
  const sensors=[root.DeviceOrientationEvent,root.DeviceMotionEvent].filter(Boolean);
  const gated=sensors.filter(s=>typeof s.requestPermission==='function');
  const supported=mobile&&root.isSecureContext!==false&&sensors.length>0;
+ // 围棋仅认大幅快速折返或明显的加速度峰值，五子棋沿用原灵敏度。
+ const sweepTime=anchored?120:145,reverseTime=anchored?145:200;
+ const minForce=anchored?12:7.5,minSpin=anchored?290:185,minSpeed=anchored?5.1:3.1;
+ const flight=.244;
  let allowed=supported&&!gated.length,active=false,listening=false;
  let zero=null,prior=null,gravity=null,neutral=null,fromMouse=false;
  let sweep=null,stroke=null;
@@ -22,7 +26,7 @@ root.createStoneMotion=function(board,wake,notify){
   control.hidden=!supported||!root.inkEnabled?.()||matchMedia('(prefers-reduced-motion: reduce)').matches;
   control.textContent=allowed?'体感开':'开启体感';
   control.setAttribute('aria-pressed',String(allowed));
-  control.title=allowed?'关闭棋子体感':'允许棋子随手机倾斜和晃动'
+  control.title=allowed?'关闭棋子体感':anchored?'轻倾移动光影，剧烈晃动才震动棋子':'允许棋子随手机倾斜和晃动'
  }
  function attach(on){
   if(listening===on)return;
@@ -63,13 +67,14 @@ root.createStoneMotion=function(board,wake,notify){
   if(!r.width||!r.height)return;
   const u=2*(e.clientX-r.left)/r.width-1,v=2*(e.clientY-r.top)/r.height-1;
   target(u,v,true);
-  // 普通瞄准只带动小幅倾斜。快速、大幅折返才触发惯性。
+  // 两个方向都要在短时间内跨过足够的距离。单向扫过和点按不算折返。
+  if(anchored&&e.type==='pointerdown'){sweep=stroke=null;return}
   const time=performance.now();
-  if(!sweep||time-sweep.time>145){sweep={u,v,time};return}
+  if(!sweep||time-sweep.time>sweepTime){sweep={u,v,time};return}
   const dx=u-sweep.u,dy=v-sweep.v,d=hypot(dx,dy);
-  if(d<.74)return;
+  if(d<(anchored?.8:.74))return;
   const a=dx/d,b=dy/d;
-  if(stroke&&time-stroke.time<200&&a*stroke.a+b*stroke.b<-.68){
+  if(stroke&&time-stroke.time<reverseTime&&a*stroke.a+b*stroke.b<-.68){
    kick(a,b,min(1,d*65/max(30,time-sweep.time)))
   }
   stroke={a,b,time};sweep={u,v,time}
@@ -81,7 +86,7 @@ root.createStoneMotion=function(board,wake,notify){
  function kick(a,b,strength){
   if(strength<=0)return;
   const now=performance.now();
-  if(shake&&now-shake.time<205)return;
+  if(shake&&now-shake.time<(anchored?320:205))return;
   const d=hypot(a,b);
   if(d<.04){a=0;b=-1}else{a/=d;b/=d}
   shake={time:now,x:a,y:b,power:min(1,.32+.68*strength)};
@@ -102,7 +107,7 @@ root.createStoneMotion=function(board,wake,notify){
   if(prior){
    const dt=now-prior.time,du=u-prior.u,dv=v-prior.v,dw=w-prior.w;
    const speed=hypot(du,dv,dw)*1000/max(dt,16);
-   if(dt<180&&speed>3.1)kick(...screenXY(du,dv),(speed-3.1)/4)
+   if(dt<180&&speed>minSpeed)kick(...screenXY(du,dv),(speed-minSpeed)/4)
   }
   prior={u,v,w,time:now};
   // 竖握时用法向量分量补足前后倾斜幅度。
@@ -121,9 +126,9 @@ root.createStoneMotion=function(board,wake,notify){
   }
   if(a&&[a.x,a.y,a.z].every(Number.isFinite)){ax=a.x;ay=a.y;az=a.z}
   const force=hypot(ax,ay,az),spin=r?hypot(r.alpha||0,r.beta||0,r.gamma||0):0;
-  const power=max((force-7.5)/11,(spin-185)/270);
+  const power=max((force-minForce)/11,(spin-minSpin)/270);
   if(power>0){
-   const [u,v]=force>7.5?screenXY(-ax,ay):screenXY(r.gamma||0,r.beta||0);
+   const [u,v]=force>minForce?screenXY(-ax,ay):screenXY(r.gamma||0,r.beta||0);
    kick(u,v,power)
   }
  }
@@ -143,19 +148,23 @@ root.createStoneMotion=function(board,wake,notify){
   }
   const moving=x!==tx||y!==ty||weight!==Number(fromMouse);
   lastTime=moving?now:0;
-  let sx=0,sy=0,lift=0,tip=0;
+  let sx=0,sy=0,lift=0,tip=0,impact=0;
   if(shake){
    const t=max(0,now-shake.time)/1000;
    if(t>=.72)shake=null;
    else{
-    const bump=max(0,1-((t-.122)/.122)**2),tail=max(0,t-.244);
-    const slide=t<.244 ? .83*sin(PI*t/.244) : -.34*sin(tail*26)*Math.exp(-8*tail)*(1-(tail/.476)**2);
+    const bump=max(0,1-(2*t/flight-1)**2),tail=max(0,t-flight);
+    const slide=t<flight ? .83*sin(PI*t/flight) : -.34*sin(tail*26)*Math.exp(-8*tail)*(1-(tail/.476)**2);
+    // 用第一次触盘的画面触发声音。切到后台或长时间卡顿后不补播。
+    if(anchored&&t>=flight&&!shake.landed){
+     shake.landed=true;if(tail<.2)impact=shake.power
+    }
     sx=shake.x*slide*shake.power;sy=shake.y*slide*shake.power;
     lift=1.16*bump*shake.power;
     tip=.87*sin(t*24)*Math.exp(-4.7*t)*shake.power*(1-t/.72)
    }
   }
-  return {x,y,weight,sx,sy,lift,tip,moving:moving||!!shake}
+  return {x,y,weight,sx,sy,lift,tip,impact,moving:moving||!!shake}
  }
  return {enable,frame}
 }

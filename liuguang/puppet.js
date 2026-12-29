@@ -35,6 +35,7 @@ uniform vec4 mouth; // 嘴唇相对于双眼中心的坐标、表情权重、眨
 uniform vec4 still;
 uniform vec4 acting;
 uniform vec4 offsets;
+uniform int actorId;
 vec3 readFace(vec4 cell,vec2 bias,vec2 xy,float lod){
  // 眼距、嘴角高度和头部角度逐张标定，贴图随蒙皮移动。
  vec2 q=vec2(xy.x*cell.z+xy.y*bias.x,xy.y*cell.w+xy.x*bias.y);
@@ -51,13 +52,16 @@ vec3 expressionAt(vec2 px,vec3 original,float lod){
  float lower=length(vec2(q.x*1.52,(q.y-.88)*1.42));
  float middle=length(vec2(q.x*1.20,(q.y-.36)*1.32));
  float mask=1.-smoothstep(.655,.98,min(min(upper,lower),middle));
+ // 紫宸的月牙和眉弓由底图与眉骨驱动，换眼神时不叠第二层眉饰。
+ if(actorId==5)mask*=smoothstep(-.265,-.125,q.y);
  if(mask<.001)return original;
  vec3 a=readFace(still,offsets.xy,q,lod);
  vec3 b=readFace(acting,offsets.zw,q,lod);
  float phase=mouth.z*mix(1.,1.-smoothstep(.14,.42,q.y),mouth.w);
  // 转换眼部时缩短交叉淡化，减少瞳孔重影，嘴角保持较慢过渡。
  float eyeBand=1.-smoothstep(.14,.35,abs(q.y));
- vec3 ink=mix(a,b,mix(phase,smoothstep(.28,.72,phase),eyeBand));
+ float teeth=actorId==2 ? smoothstep(.60,.85,q.y)*(1.-smoothstep(.36,.56,abs(q.x))) : 0.;
+ vec3 ink=mix(a,b,mix(phase,smoothstep(.28,.72,phase),max(eyeBand,.82*teeth)));
  return mix(original,ink,mask);
 }
 out vec4 colour;
@@ -84,11 +88,11 @@ void main(){
 // 每列分别为双眼中心 x 与 y、眼距、眼唇间距、唇中点横移、双眼高差，单位为各 512 格内的像素。
 const landmarks=[
  [[272,166,186,193,6,-6],[272,166,186,187,6,-6],[274,173,183,194,15,-16],[272,170,186,186,6,-4],[279,150,187,188,5,-6],[277,155,186,198,4,-4]],
- [[275,185,182,187,7,-8],[275,184,182,182,7,-7],[265,189,180,182,37,-31],[275,186,184,179,7,-10],[278,175,180,188,9,-16],[278,177,181,194,5,-6]],
- [[268,210,178,175,6,-4],[268,210,178,168,6,-4],[267,207,178,177,21,-18],[268,220,178,161,6,-4],[269,194,180,176,5,-8],[268,200,178,176,5,-3]],
- [[267,163,192,196,9,-5],[267,164,192,187,9,-4],[267,168,192,196,13,-7],[267,181,192,172,9,-5],[268,157,191,184,10,-6],[267,155,192,200,9,-4]],
+ [[271,207,173,158,9,-7],[271,208,173,157,10,-7],[271,207,173,169,20,-9],[271,213,173,150,9,-7],[273,191,175,174,12,-8],[275,201,174,181,9,-5]],
+ [[268,208,172,167,13,-9],[268,211,172,164,8,-8],[268,212,172,171,16,-12],[268,224,173,151,6,-8],[268,201,175,175,7,-6],[268,201,172,182,6,-7]],
+ [[265,165,188,197,8,-3],[265,167,188,190,8,-4],[265,167,188,197,10,-4],[265,183,188,174,7,-3],[265,157,188,185,8,-6],[267,159,186,201,8,-3]],
  [[275,195,184,195,7,-2],[275,195,184,188,7,-2],[275,201,184,194,10,-8],[275,208,184,175,7,-3],[276,187,184,178,11,-9],[275,188,184,202,7,-4]],
- [[282,194,175,181,3,-2],[282,194,175,174,3,-2],[282,196,175,181,3,-4],[282,207,175,163,3,-2],[282,189,175,173,3,-4],[282,188,175,191,3,0]],
+ [[282,198,175,177,2,0],[282,198,175,172,2,0],[282,198,175,177,2,0],[282,210,175,162,2,0],[282,189,175,175,2,0],[282,190,173,184,2,0]],
  [[279,173,181,191,6,-9],[279,173,181,183,6,-8],[275,171,181,194,15,-20],[279,185,181,168,6,-9],[280,165,182,178,6,-17],[276,164,181,196,7,-9]]
 ];
 function bindFace(gl,u,v){
@@ -96,6 +100,7 @@ function bindFace(gl,u,v){
  const X=(a+c)*.5,Y=(b+d)*.5,dx=c-a,dy=d-b,len=Math.hypot(dx,dy);
  const x=r.lip[0]-X,y=r.lip[1]-Y,k=v.face||0;
  gl.uniform4f(u.eyes,X,Y,dx,dy);
+ gl.uniform1i(u.actorId,v.model);
  gl.uniform4f(u.mouth,(x*dx+y*dy)/len,(y*dx-x*dy)/len,v.mix||0,v.blink?1:0);
  const table=landmarks[v.model],A=table[0],B=table[k];
  gl.uniform4f(u.still,A[0],A[1],A[2],A[3]);
@@ -136,7 +141,7 @@ L.createCastRenderer=function(gl,watch){
  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
  const [origin,frame,bones]=['origin','frame','bones[0]'].map(k=>gl.getUniformLocation(p,k)),cache=[];
  const u={};
- for(const name of ['still','acting','offsets','eyes','mouth','expression'])u[name]=gl.getUniformLocation(p,name);
+ for(const name of ['still','acting','offsets','eyes','mouth','expression','actorId'])u[name]=gl.getUniformLocation(p,name);
  function prepare(id){
   const {data,indices}=L.unpackSkin(id);
   const vao=watch(gl.createVertexArray(),'deleteVertexArray');
