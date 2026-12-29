@@ -16,7 +16,11 @@ let net;
 let world=null,worldCanvas=null,lightImages,request=0,pending=null,quality=null,mouseX=0,mouseY=0;
 const reduced=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const coarse=!!window.matchMedia?.('(pointer: coarse)').matches;
-let use3D=!reduced&&!coarse&&(navigator.hardwareConcurrency||6)>=4&&(navigator.deviceMemory||6)>=4;
+// 手机横屏、连接鼠标的平板和请求桌面站点的 iPad 也从静态档开始。
+const mobile=coarse||!!navigator.userAgentData?.mobile||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||
+ (navigator.maxTouchPoints>1&&(navigator.platform==='MacIntel'||!!window.matchMedia?.('(hover: none)').matches));
+s.mobile=mobile;
+let use3D=!reduced&&!mobile&&(navigator.hardwareConcurrency||6)>=4&&(navigator.deviceMemory||6)>=4;
 function store(){
  try{
   localStorage.setItem(key,JSON.stringify({resolution:s.resolution,config:s.config,favorite:s.favorite,motion:s.motion,quality,fxOn:s.fxOn,sound:s.sound,game:s.save}));
@@ -35,7 +39,7 @@ function restore(){
   }
   if(['auto','720','1080','1440','2160'].includes(data.resolution))s.resolution=data.resolution;
   if(['high','low'].includes(data.quality)){
-   quality=data.quality;use3D=quality==='high'
+   quality=data.quality;use3D=!mobile&&quality==='high'
   }
   if(typeof data.sound==='boolean')s.sound=data.sound;
  }catch{s.warning=true}
@@ -49,7 +53,8 @@ function measure(){
  const native=window.devicePixelRatio||1;
  const scale3=s.resolution==='auto'?Math.max(native,Math.min(1.45,1920/Math.max(w,h))):
    Math.min(Number(s.resolution)/Math.min(w,h),Number(s.resolution)*16/9/Math.max(w,h));
- const dpr=Math.min(scale3,Math.sqrt(8294400/(w*h)),4096/Math.max(w,h));
+ const cap=mobile&&!world&&s.resolution==='auto'?2:Infinity;
+ const dpr=Math.min(scale3,cap,Math.sqrt(8294400/(w*h)),4096/Math.max(w,h));
  W=w*scale;H=h*scale;
  canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));
  s.pixels=canvas.width+' × '+canvas.height;
@@ -59,21 +64,29 @@ function measure(){
  if(s.pick!=null)s.focus=s.pick;
  dirty=true
 }
+// 使用普通脚本，完整解压后可从 file:// 独立运行。
+function asset(name){
+ return new Promise((resolve,reject)=>{
+  const tag=document.createElement('script');
+  tag.onload=()=>{tag.remove();resolve()};
+  tag.onerror=()=>{tag.remove();reject(Error('Missing '+name))};
+  tag.src=name+'.js?v=670';document.head.appendChild(tag)
+ })
+}
+function releaseHD(){
+ delete L.studio;delete L.meshBank;delete L.expressions;delete L.castArt
+}
 function loadStudio(){
- // A separate, lazy asset bundle also works when the ZIP is opened via file://.
- if(L.studio&&L.meshBank&&L.expressions)return Promise.resolve();
  if(pending)return pending;
- function asset(name){
-  return new Promise((resolve,reject)=>{
-   const tag=document.createElement('script');
-   tag.onload=()=>{tag.remove();resolve()};
-   tag.onerror=()=>{tag.remove();reject(Error('Missing '+name))};
-   tag.src=name+'.js?v=670';document.head.appendChild(tag)
-  })
- }
- pending=Promise.all([asset('studio'),asset('expressions')]).then(()=>{
-  if(!(L.studio&&L.meshBank&&L.expressions))throw Error('Missing images')
- }).finally(()=>{pending=null});
+ const files=['studio','expressions'];
+ if(!L.createCastRenderer)files.push('puppet');
+ if(mobile)files.push('cast-art');
+ // 多次点击共用一次加载。等待所有脚本落定后再清理，避免晚到的脚本覆盖重试。
+ pending=Promise.allSettled(files.map(asset)).then(results=>{
+  const failure=results.find(r=>r.status==='rejected');
+  if(failure)throw failure.reason;
+  if(!L.studio||!L.meshBank||!L.expressions||!L.createCastRenderer||(mobile&&!L.castArt))throw Error('Missing images')
+ }).finally(()=>{pending=null;if(!s.loading)releaseHD()});
  return pending
 }
 function staticMode(reason=''){
@@ -81,7 +94,8 @@ function staticMode(reason=''){
  if(world){world.close();world=null}
  if(worldCanvas){worldCanvas.remove();worldCanvas=null}
  images=lightImages;s.lookX=s.lookY=0;s.reason=reason;
- delete L.studio;delete L.meshBank;delete L.expressions;s.bones=false;s.demo=null;s.react=null;
+ if(!pending)releaseHD();
+ s.bones=false;s.demo=null;s.react=null;
  if(s.fx){
   const lastSeat=s.fx.ev?.by??-1;
   s.popup=null;incoming(lastSeat)
@@ -100,9 +114,15 @@ async function highMode(){
   if(!context)throw Error('WebGL 2');
   await loadStudio();
   if(request!==ticket)return;
-  const data=await Promise.all([...L.studio,...L.expressions].map(url=>load(url,true)));
-  data.splice(7,0,...lightImages.slice(7,14));
+  const decode=url=>load(url,true);
+  const [data,cast]=await Promise.all([
+   Promise.all([...L.studio,...L.expressions].map(decode)),
+   mobile?Promise.all(L.castArt.map(decode)):lightImages.slice(7,14)
+  ]);
   if(request!==ticket)return;
+  data.splice(7,0,...cast);
+  // 图像已经解码，实时绘制只需保留网格和图片。
+  delete L.studio;delete L.expressions;delete L.castArt;
   if(context.isContextLost())throw Error('Lost on load');
   const driver=L.createStudio(layer,data,()=>{
    if(worldCanvas===layer)staticMode('显卡连接中断，已切换静态画面')
@@ -120,7 +140,8 @@ async function highMode(){
 function changeQuality(high){
  quality=high?'high':'low';
  s.popup=null;
- if(high)highMode();else staticMode();
+ if(high){highMode();if(s.loading)toast('正在载入 3D，可继续使用静态画面')}
+ else staticMode();
  store()
 }
 stage.addEventListener('pointermove',e=>{
@@ -384,6 +405,7 @@ function paint(){
   console.warn('3D',e.message);staticMode('已切换到静态画面');return
  }
  spots=r.spots;zones=r.zones;
+ if(mobile&&!world&&!s.loading)refineMobile();
  if(desk){
   const m=spots.music;
   if(desk.hidden===!!m)desk.hidden=!m;
@@ -449,8 +471,59 @@ window.addEventListener('keydown',e=>{
 });
 function load(name,embedded=false){
  return new Promise((resolve,reject)=>{
-  const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=embedded?name:name+'.webp?v=660'
+  const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;
+  img.src=embedded?name:name+'.webp?v='+(name.startsWith('mobile-')?'671':'660')
  })
+}
+async function desktopImages(){
+ const cast=asset('cast-art').then(()=>Promise.all(L.castArt.map(url=>load(url,true))));
+ const [imgs,people]=await Promise.all([
+  Promise.all(['deck0','deck1','deck2','deck3','deck4','room','room-v','stone','rail'].map(n=>load(n))),cast
+ ]);
+ delete L.castArt;
+ imgs.splice(7,0,...people);
+ return imgs
+}
+const roomName=i=>i===6?'room-v':'room';
+const requested=new Set();
+async function mobileImages(){
+ // 首屏只取当前方向的桌景和一张全牌组、全角色图集。任意入口均可直接开局。
+ const slot=L.viewRoom(W||innerWidth,H||innerHeight).index;
+ const [sheet,room,stone,rail]=await Promise.all(['start',roomName(slot),'stone','rail'].map(n=>load('mobile-'+n)));
+ const unit=sheet.width/16;
+ function tile(x,y,w,h){
+  const el=document.createElement('canvas');
+  el.width=w*unit;el.height=h*unit;
+  el.getContext('2d').drawImage(sheet,x*unit,y*unit,el.width,el.height,0,0,el.width,el.height);
+  return el
+ }
+ const decks=[0,1,2,3].map(i=>tile(i*4,0,4,4.5));
+ decks.push(tile(14,4.5,2,1.5));
+ const people=L.actors.map((_,i)=>tile(i*2,4.5,2,3));
+ requested.add(slot);
+ return [...decks,room,room,...people,stone,rail]
+}
+function refineMobile(){
+ // 只替换静态图像，不改变选牌、联机状态或当前动画。失败时仍有完整的底图。
+ function improve(index,name){
+  if(requested.has(index))return;
+  requested.add(index);
+  load('mobile-'+name).then(img=>{
+   lightImages[index]=img;
+   if(!world)dirty=true
+  }).catch(()=>{ /* 弱网下保留首屏图，避免每帧重试。 */ })
+ }
+ const room=L.viewRoom(W,H).index;
+ improve(room,roomName(room));
+ if(s.popup==='cast'){
+  const model=L.cast[s.actor].model;
+  improve(7+model,'cast'+model)
+ }else if(s.g){
+  for(let i=0;i<5;i++)improve(i,'deck'+i);
+  spots.seats.forEach(({model})=>{
+   if(model!=null)improve(7+model,'cast'+model)
+  })
+ }
 }
 window.songyueBoss?.subscribe(covered=>{
  last=0;s.drag=null;s.press=null;dirty=true;
@@ -460,8 +533,7 @@ window.songyueBoss?.subscribe(covered=>{
  }else if(s.online&&s.fx)incoming(-1)
 });
 restore();measure();
-Promise.all([...['deck0','deck1','deck2','deck3','deck4','room','room-v'].map(n=>load(n)),
- ...L.castArt.map(url=>load(url,true)),load('stone'),load('rail')]).then(imgs=>{
+(mobile?mobileImages():desktopImages()).then(imgs=>{
  lightImages=images=imgs;paint();boot.remove();requestAnimationFrame(frame);if(use3D)highMode();if(net&&location.hash?.includes('join='))net.form()
 }).catch(()=>{
  boot.innerHTML='牌桌载入失败，请检查文件是否完整解压。<br><a href="./index.html">重试</a>　<a href="../index.html">返回棋社</a>'

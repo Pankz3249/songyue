@@ -6,7 +6,7 @@ if(window===window.top && !new URLSearchParams(location.search).has('standalone'
  location.replace('./index.html'+location.search+'#go'+route);
 }
 </script>
-<meta name="theme-color"  content="#091e20"><title>技能围棋 · 提子为王 | 松月棋社 v6.7</title>
+<meta name="theme-color"  content="#091e20"><title>技能围棋 · 提子为王 | 松月棋社 v6.8.1</title>
 <script defer src="./assets/boss.js?v=602"></script>
 <link rel="preload" as="image" href="./assets/faces-s.webp" media="(max-width:900px),(pointer:coarse) and (max-width:1200px)">
 <link rel="stylesheet" href="./board-v3.css?v=570"><style>body{--jade:#86e6d9}
@@ -202,9 +202,12 @@ button{-webkit-tap-highlight-color:transparent}
 <script defer src="./assets/stone-audio.js?v=670"></script>
 <script defer src="./assets/stone-motion.js?v=670"></script>
 <script defer src="./assets/stone-table.js?v=670"></script>
-<script defer src="./assets/go-v4.js?v=670"></script>
+<script defer src="./assets/classic-go.js?v=680"></script>
+<script defer src="./assets/classic-room.js?v=680"></script>
+<script defer src="./assets/classic-play.js?v=680"></script>
+<script defer src="./assets/go-v4.js?v=681"></script>
 <script defer src="./playlist.js"></script>
-<script defer src="./music.js?v=640"></script>
+<script defer src="./music.js?v=681"></script>
 <link rel="stylesheet" href="./v4.css?v=570">
 <link rel="stylesheet" href="./assets/ink.css?v=640">
 <style>
@@ -212,6 +215,7 @@ button{-webkit-tap-highlight-color:transparent}
 #wood #stoneStage[hidden]{display:none}
 #wood #board.hasModel{position:relative;background:transparent}
 </style>
+<link rel="stylesheet" href="./assets/classic-go.css?v=681">
 </head>
 <body>
 <img hidden aria-hidden="true" id="goShell" src="./assets/go-shell.webp" alt="">
@@ -236,7 +240,8 @@ button{-webkit-tap-highlight-color:transparent}
 <section id="hall" hidden></section><section id="route" hidden></section><main id="game" hidden>
 <section id="stage" class="line"></section>
 <section id="wood"><canvas id="stoneStage" width="1" height="1" aria-hidden="true" hidden></canvas><canvas id="board" width="1" height="1" tabindex="0" aria-label="围棋棋盘，触屏点一次预览，再点同一交叉点确认。也可用方向键移动、回车落子"></canvas><canvas id="inkLayer" width="1" height="1" aria-hidden="true" hidden></canvas><div id="tapLabel" role="status" aria-live="polite" hidden></div><div id="fx"></div><button type="button" id="spellNotice" aria-live="assertive" title="关闭技能提示" hidden></button></section>
-<section id="actions" class="line panel"><div id="status" role="status"></div><button id="tapClear" type="button" hidden>取消预览</button><button id="passBtn" hidden>虚着</button><button id="undo"></button><button id="cancel" hidden>取消技能</button><button id="climbNext" type="button" hidden>继续爬塔</button><button id="resultBtn" hidden>查看结算</button><div class="midline"></div><button id="restart"></button></section>
+<section id="actions" class="line panel"><div id="status" role="status"></div><button id="tapClear" type="button" hidden>取消预览</button><div id="weiBar"></div><button id="passBtn" hidden>虚着</button><button id="undo"></button><button id="cancel" hidden>取消技能</button><button id="climbNext" type="button" hidden>继续爬塔</button><button id="resultBtn" hidden>查看结算</button><div class="midline"></div><button id="restart"></button></section>
+<aside class="panel" id="weiSide"></aside>
 <section id="players" class="panel"></section>
 <section id="hand" class="panel"><button id="forecast" hidden data-do="enemy"></button><div class="line" id="handHead"><h3 id="handTitle"></h3><button id="reroll"></button></div><div id="cards"></div><div id="handFoot" class="line"></div></section>
 <section id="loot" class="line panel"><button id="items"></button><button id="logBtn"></button></section>

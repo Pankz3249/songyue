@@ -4,7 +4,7 @@
  if(!grid||document.getElementById('lgDoor'))return;
  const door=document.createElement('a'),style=document.createElement('style');
  style.textContent=`
- #lgDoor{margin:18px auto 0;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:0;padding:0 6% 0 4%;height:110px;background:linear-gradient(95deg,#0518311f,#081b37e3 40%,#0f2946ba 71%,#071b34a1),url(./liuguang/room.webp?v=600) center 51%/cover}
+ #lgDoor{margin:18px auto 0;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:0;padding:0 6% 0 4%;height:110px;background:linear-gradient(95deg,#0518311f,#081b37e3 40%,#0f2946ba 71%,#071b34a1),url(./liuguang/mobile-room.webp?v=671) center 51%/cover}
  #lgDoor img{width:35%;max-width:245px;align-self:flex-end;filter:drop-shadow(0 3px 8px #0008);transition:transform .28s}
  #lgDoor:hover img{transform:translateY(-3px)}
  #lgDoor .lgTitle{font:700 28px/1.4 var(--serif);color:#ffe6ab;letter-spacing:4px;white-space:nowrap}
@@ -24,5 +24,5 @@
  document.head.appendChild(style);
  grid.insertAdjacentElement('afterend',door);
  door.dataset.gameRoute='liuguang';
- (globalThis.songyuePages??=new Map()).set('liuguang',{caption:'流光牌局',page:'./liuguang/index.html',version:'670'});
+ (globalThis.songyuePages??=new Map()).set('liuguang',{caption:'流光牌局',page:'./liuguang/index.html',version:'671'});
 })();

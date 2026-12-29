@@ -1,0 +1,98 @@
+/* 只调整技能围棋的「更多玩法」，保持五子棋原有布局。 */
+#hall .minorModes{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:760px){
+ #hall .minorModes{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.weiSelect{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.weiSelect button{
+ padding:10px 3px;min-height:44px;border-radius:8px;background:#0b2426aa;
+ border:1px solid #bdab7f70;color:#e1e7da;font-size:15px;flex-wrap:wrap;gap:5px;
+}
+.weiSelect button[aria-pressed=true]{background:linear-gradient(120deg,#385045,#24423b);border-color:var(--gold);color:#ffe4b2;box-shadow:inset 0 0 0 1px #e5c98340}
+.weiSelect small{width:100%;font-size:12px}
+.weiSelect .stone{width:16px;height:16px}
+#content p.weiTip,#content p.weiKomi{margin:10px 0 0;color:#b7d6c9;font-size:13px}
+#content p.weiKomi{padding-top:11px;border-top:1px solid #b49f6766;color:#f5dbac}
+#weiCode{width:100%;min-width:0;flex:1;background:#071e21;color:var(--paper);border:1px solid var(--edge);border-radius:7px;padding:11px;font-size:16px;text-transform:uppercase}
+#content #weiNote{color:var(--gold)}
+#weiBar,#weiSide,.weiGame #shop,.weiGame #statsBtn,.weiGame .brand .seal,
+.weiGame #game :is(#players,#hand,#loot),.weiGame #game #actions>:not(#status,#tapClear,#weiBar){display:none}
+body.weiGame #game{
+ --wei-size:clamp(450px,min(100svh - 247px,100vw - 408px),800px);
+ width:min(95vw,calc(var(--wei-size) + 361px));margin-inline:auto;
+ grid-template-columns:var(--wei-size) minmax(0,1fr);
+ grid-template-rows:auto auto auto;grid-template-areas:"stage side" "wood side" "actions side";
+ gap:13px 22px;
+}
+.weiGame #game #wood{align-self:start;position:relative;top:auto}
+.weiGame #game #stage{min-height:38px}
+.weiGame #game #actions{min-height:51px;margin-top:3px;padding:4px 12px;gap:5px}
+.weiGame #weiBar,.weiGame #weiSide{display:flex;align-items:center;gap:9px}
+.weiGame #game #actions #weiBar button{padding:6px 10px;border-radius:7px;min-height:36px}
+.weiGame #game #actions #weiBar .emphasis{color:#1c3532;font-weight:bold;background:linear-gradient(#ffe4a9,#deb472)}
+.weiGame #weiSide{grid-area:side;align-items:stretch;flex-direction:column;gap:16px;min-width:0;padding:18px}
+.weiSeats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.weiPlayer{display:grid;gap:7px;text-align:center;border:1px solid #a2c8c338;padding:15px 3px;border-radius:9px;background:#041c1f66;min-width:0}
+.weiPlayer.toMove{background:linear-gradient(#33554c,#1b3c35);border-color:#f4cf8d}
+.weiPlayer strong{display:flex;align-items:center;justify-content:center;gap:9px;color:#fbe1b0;font:700 20px var(--serif)}
+.weiPlayer b,.weiInfo strong,.weiHistory h3{color:var(--gold)}
+.weiInfo{background:#071f2299;border-radius:8px;padding:14px;line-height:1.7}
+.weiInfo div,.weiBottom,.weiHistory h3{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.weiInfo p{margin:6px 0 0;font-size:14px;color:#daece2}
+.weiHistory{flex:1;min-height:0;position:relative}
+.weiHistory ol{position:absolute;inset:35px 0 0;padding:0;margin:0;overflow:auto}
+.weiHistory li{display:grid;grid-template-columns:1fr auto 1fr 1fr;align-items:center;gap:10px;padding:8px 4px;border-top:1px solid #aec4b426}
+.weiHistory .stone{width:14px;height:14px}
+.weiHistory li small:last-child{text-align:right}
+.weiBottom{border-top:1px solid #ceb77d48;padding-top:10px}
+.weiBottom button{color:#f6d494;font-size:14px;min-height:36px;padding:0 5px}
+@media(max-width:900px) and (orientation:portrait),(max-width:710px){
+ body.weiGame #game{
+  width:min(98vw,680px);grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"stage" "wood" "actions" "side";grid-template-rows:auto auto auto auto;
+  row-gap:8px;padding-bottom:max(14px,env(safe-area-inset-bottom));
+ }
+ .weiGame #game #wood{padding:5px}
+ .weiGame #game #stage{min-height:30px;margin-inline:6px}
+ .weiGame #game #actions,.weiGame #game #weiSide{margin-inline:4px}
+ .weiGame #game #actions{padding:4px 8px;min-height:45px}
+ .weiGame #weiSide{padding:9px;gap:8px}
+ .weiGame #weiBar{gap:2px}
+ .weiGame #game #actions #weiBar button{font-size:13px;padding:5px 7px}
+ .weiGame #status b{font-size:13px;white-space:normal}
+ .weiPlayer{padding:8px 3px;gap:4px}
+ .weiPlayer strong{font-size:16px}
+ .weiPlayer .stone{width:16px;height:16px}
+ .weiInfo{padding:8px 10px}
+ .weiInfo p{font-size:13px;margin-top:2px}
+ .weiHistory{display:none}
+ .weiBottom{padding-top:3px}
+}
+@media(max-height:580px) and (min-width:711px) and (orientation:landscape){
+ body.weiGame #game{
+  --wei-size:min(55vw, max(266px,100svh - 90px));width:96vw;
+  grid-template-areas:"wood stage" "wood side" "wood actions";gap:6px 12px;grid-template-rows:auto 1fr auto;
+ }
+ .weiGame #game #actions,.weiGame #game #weiSide{padding:5px;gap:4px}
+ .weiGame #game #actions #weiBar button{padding-inline:5px}
+ .weiGame #weiBar{gap:3px}
+ .weiGame #status b{white-space:normal;font-size:12px}
+ .weiGame #game #stage{min-height:26px}
+ .weiPlayer,.weiInfo{padding:5px;gap:4px}
+ .weiPlayer strong{font-size:15px}
+ .weiInfo p{margin:0;font-size:12px}
+ .weiHistory,.weiBottom{display:none}
+}
+@media(max-width:620px){
+ .weiSelect{gap:6px}
+ .weiSelect button{font-size:14px}
+}
+@media(max-width:375px){
+ .weiGame #status .statusDot{display:none}
+ .weiGame #game #stage .huntTag{font-size:11px}
+ .weiGame #game #actions #weiBar button{padding-inline:4px}
+}
+.weiBottom .weiHint{color:#9cf3df;padding-inline:10px;border:1px solid #9cf3df69;border-radius:6px}
+@media(max-height:580px) and (min-width:711px) and (orientation:landscape){
+ .weiGame #game .weiBottom:has(.weiHint){display:flex;padding:0}
+}

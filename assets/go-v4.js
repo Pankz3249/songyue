@@ -8,7 +8,7 @@ function useSize(n=9){
  if(N===n)return;
  N=n;POINTS=Array.from({length:n*n},(_,i)=>i);
  ADJ=POINTS.map(k=>[k>=n?k-n:-1,k<n*(n-1)?k+n:-1,k%n?k-1:-1,k%n<n-1?k+1:-1].filter(x=>x>=0));
- const d=2,m=(n-1)/2;
+ const d=n===19?3:2,m=(n-1)/2;
  STARS=[d,m,n-1-d].flatMap(y=>[d,m,n-1-d].filter(x=>n!==9||(x===m)===(y===m)).map(x=>y*n+x));
 }
 useSize();
@@ -910,6 +910,7 @@ const ICONS={globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2c-7 6-
 
  mountain:'M2 19 9 6l4 7 3-5 6 11ZM6.5 11l2.5 2 2-2M15 4h.1',
  cards:'m7 6 10 2-3 14-10-2z M11 5l.7-3 10 2-3 14-2-.4M8 13l2.5-2 1.5 3-2.5 2Z',
+ goPair:'M15 9A6.5 6.5 0 1 0 9 15M22 15.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z',
  grid:'M3 3h18v18H3ZM9 3v18M15 3v18M3 9h18M3 15h18',
  cpu:'M6 5h12q1 0 1 1v12q0 1-1 1H6q-1 0-1-1V6q0-1 1-1ZM9 9h6v6H9ZM9 2v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 19v3m6-3v3',
  sword:'M4 3l4 1 13 16-1 1L4 7ZM14 19l5-5M3 21l6-6M5 14l5 5M14 8l4-4 3-1-1 4-4 4',
@@ -1035,7 +1036,8 @@ function wood(){
   path(c,offset,at,W-offset,at,'#39200ff2',lw);path(c,at,offset,at,W-offset,'#39200ff2',lw);
   for(let side of [35,W-35]){c.fillText(COLS[j],at,side);c.fillText(j+1,side,at+1)}
  }
- for(let k of STARS)circle(c,...center(k),10,'#2f1b0f');
+ const hoshi=classic.active&&N===13?[42,48,84,120,126]:STARS;
+ for(let k of hoshi)circle(c,...center(k),N===19?6.6:10,'#2f1b0f');
  for(let i=0;i<4;i++){
   c.save();c.translate(i===1||i===2?W:0,i>=2?W:0);c.rotate(Math.PI*i/2);
   c.translate(12,12);c.scale(.59,.59);c.translate(-12,-12);c.lineWidth=4;c.strokeStyle='#794015c9';c.beginPath();c.moveTo(12,76);c.lineTo(26,76);c.lineTo(26,27);c.lineTo(46,27);c.lineTo(46,45);c.lineTo(36,45);c.lineTo(36,36);c.lineTo(76,36);c.lineTo(76,12);c.stroke();c.restore();
@@ -1067,7 +1069,49 @@ function paint(){
  paintMarks();
  if(useMesh)table.finish()
 }
+function paintClassic(){
+ const r=space*.435,score=classic.report,checked=new Set();
+ for(const k of POINTS)if(G.b[k]){
+  drawStone(k,G.b[k]);
+  if(G.phase==='play'&&!checked.has(k)){
+   const c=chain(G.b,k);for(const s of c.stones)checked.add(s);
+   if(c.libs.size===1)for(const s of c.stones)circle(ctx,...pieceCenter(s),r*.75,'#ec6036',Math.max(3,space*.05));
+  }
+  if(G.dead.has(k)){
+   const [x,y]=pieceCenter(k),a=r*.61;
+   for(const sign of [-1,1])path(ctx,x-a,y-sign*a,x+a,y+sign*a,'#ed5233',r*.16);
+  }
+ }
+ if(score){
+  const a=r*.32;
+  for(const k of POINTS)if(score.land[k]){
+   const [x,y]=center(k);
+   ctx.fillStyle=score.land[k]===1?'#152226':'#fffdf0';
+   ctx.strokeStyle=score.land[k]===1?'#f4daaa':'#654823';ctx.lineWidth=1.8;
+   ctx.fillRect(x-a,y-a,2*a,2*a);ctx.strokeRect(x-a,y-a,2*a,2*a);
+  }
+  if(G.phase==='score'&&hover>=0)circle(ctx,...center(hover),r,'#07856d',4);
+  return;
+ }
+ if(G.phase!=='play')return;
+ if(inspect>=0&&G.b[inspect]){
+  const a=chain(G.b,inspect);
+  for(const k of a.stones)circle(ctx,...pieceCenter(k),r,'#0a7264',4);
+  for(const k of a.libs){circle(ctx,...center(k),r*.35,'#117363');circle(ctx,...center(k),r*.34,'#c2ffe7',3)}
+ }
+ if(!classic.canAim())return;
+ if(classic.hint>=0){
+  const [x,y]=center(classic.hint);
+  circle(ctx,x,y,r*.76,'#fff4be',r*.22);circle(ctx,x,y,r*.76,'#06766c',r*.13);
+  circle(ctx,x,y,r*.17,'#06766c');
+ }
+ if(hover>=0&&!G.b[hover]){
+  ctx.globalAlpha=.55;drawStone(hover,G.turn);ctx.globalAlpha=1;
+  if(touchPick)drawTouchRing();
+ }else if(hover>=0)circle(ctx,...center(hover),r,'#0a7264',4);
+}
 function paintMarks(){
+ if(classic.active)return paintClassic();
  const r=space*.43,partial=sel>=0&&targets.length?playThrough(G,sel,targets):null;
  const b=partial&&!partial.err?partial.b:G.b;
  const marked=new Set();
@@ -1111,6 +1155,15 @@ function paintMarks(){
  drawTouchRing();
 }
 function act(k){
+ if(classic.active){
+  if(!canAim()||k<0)return;
+  if(G.phase==='play'&&G.b[k]){
+   inspect=inspect===k?-1:k;
+   if(inspect!==-1){const c=chain(G.b,k);toast(owner(c.p)+' · '+c.stones.length+' 子 · '+c.libs.size+' 口气')}
+   paint();return;
+  }
+  classic.play(k);return;
+ }
  if(view!=='game'||G.winner!==null||botTurn()||waiting(G)||dlg.open||k<0)return;
  if(sel<0&&G.b[k]){
   inspect=inspect===k?-1:k;
@@ -1300,6 +1353,11 @@ let sel=-1,targets=[],hover=-1,audio=null,timer=0,toastTimer,decision=null,modal
 const dlg=$('dialog');
 dlg.addEventListener('close',()=>{if(!dlg.open)document.documentElement.classList.remove('dialogOpen')});
 function save(initial=false){
+ if(classic.active){
+  // 经典围棋另存棋谱，共用的声音设置仍写入原来的偏好。
+  try{if(window.songSave?.signed)window.songSave.write(KEY,data);else localStorage.setItem(KEY,JSON.stringify(data))}catch{}
+  return;
+ }
  data.active=view!=='hall';
  if(data.active&&G.net){data.room=G}
  else if(data.active){
@@ -1363,9 +1421,11 @@ function reveal(){
 }
 function clearPick(){clearPreview();sel=-1;targets=[];hover=-1;inspect=-1;hintMap=null}
 function cancelPick(){
+ if(classic.active){clearPick();paint();return}
  clearPick();statusView();paint();$('cards').querySelectorAll('.selected').forEach(el=>{el.classList.remove('selected');el.setAttribute('aria-pressed','false')});
 }
 function schedule(){
+ if(classic.active)return classic.schedule();
  clearTimeout(timer);cancelAI();
  if(window.songyueBoss?.hidden)return;
  if(view!=='game'||dlg.open||G.winner!==null||!botTurn())return;
@@ -1521,6 +1581,7 @@ function begin(g,prev=null){window.inkFX?.stop(true);
  if(window.scrollY>45)window.scrollTo(0,0);
 }
 function openBox(kind,title,body){
+ if(classic.active)classic.cancel();
  if(kind==='result'){dlg.dataset.verdict=verdict();window.inkFX?.stop()}
  else delete dlg.dataset.verdict;
  cancelAI();clearPreview(true);
@@ -1537,6 +1598,7 @@ function openBox(kind,title,body){
  if(optionsScroll)dlg.querySelector('.setupOptions').scrollTop=optionsScroll;
 }
 function closeBox(){
+ if(modalKind==='weiWait'&&classic.paused)classic.stopWaiting();
  if(modalKind==='takeback'&&netUndo.prompting())return netUndo.cancel();
  if(modalKind==='netwait'&&!link?.live)stopLink();
  if(dlg.open)dlg.close();
@@ -1564,6 +1626,7 @@ function topBar(){
  soundView();
 }
 function goHome(){
+ if(classic.active)return classic.leave();
  hideCast();
  stopLink();
  if(view==='hall'){if(dlg.open)closeBox();return}
@@ -1608,7 +1671,8 @@ function hallView(){
   const [name,detail,mark]=MODES[m],game=preferredGame(m);
   return '<button class="feature mode'+m+'" data-mode="'+m+'"><span class="scene"></span><span class="filigree"></span><span class="featureLabel"><span class="sigil">'+icon(mark)+'</span><strong>'+name+'</strong><small>'+detail+'</small></span>'+(ongoing(game)?'<span class="resume">可继续</span>':'')+'</button>';
  }).join('')+'</div><div class="overline otherTitle">更多玩法</div>'+
- '<div class="minorModes">'+minor.map(m=>'<button data-mode="'+m+'" title="'+MODES[m][1]+'">'+icon(MODES[m][2])+MODES[m][0]+(ongoing(preferredGame(m))?'<i></i>':'')+'</button>').join('')+'</div>'+
+ '<div class="minorModes">'+minor.map(m=>'<button data-mode="'+m+'" title="'+MODES[m][1]+'">'+icon(MODES[m][2])+MODES[m][0]+(ongoing(preferredGame(m))?'<i></i>':'')+'</button>').join('')+
+ '<button id="classicGo" data-do="classic" title="9、13、19 路 · 人机、本地双人、好友联机">'+icon('goPair')+'经典围棋</button></div>'+
  '<div class="hallFoot"><button data-do="shop">'+icon('shop')+' 局外商店 <span>'+data.meta.xp+' 经验</span></button>'+
  '<small>黑方先手 · 率先提够目标子数获胜</small>'+'</div>';
 }
@@ -1827,8 +1891,8 @@ function showHelp(){
  const catalog=loot.catalogue(relicView);
  const details=game?(tower(G)?climb+catalog:duel(G)?dark:section(MODES[m][0],old[m]+(supportsPool(m)?(G.limited?'双方各随机获得 5 招，不补牌。':'双方均可使用全部招式。'):''))):dark+climb+catalog;
  const index=g=>{const ids=bookIds(g);return '<details><summary>'+MODES[g.mode][0]+' · 技能图鉴 · '+ids.length+' 招</summary><div class="stack">'+ids.map(i=>skillRow(i,g,true)).join('')+'</div></details>'};
- openBox('help','玩法说明 <small class="release">v6.4</small>',(game&&vsAI(G)?stylePicker(G.run.aiStyle||'hunt',true):'')+intro+details+(!game||!plain(G)?section('落子与施法','双方各行动一手为一个回合。连落多子只算一手。点击技能，按提示在棋盘选点，再点技能或按 Esc 取消。技能落子也须遵守提子和禁入规则。')+(m===6?'':'<p>闪电数字为能量消耗。通常初始 3 点，换手时接手方恢复 1 点，最多 8 点。非对称模式不会提高自然回能。禁言持续 3 个己方回合，期间可普通落子或虚着。锁魂链单独触发只封一手。</p>')+(game?index(G):index({mode:5})+index({mode:7})):'')+
- section('好友联机','房主建房，把邀请链接或 7 位房间码发给好友。对局中点「申请悔棋」，经对方同意后退回你上次行动前，之后的应手也会撤回。拒绝、关闭或超时都保留原局面。两人同意再战后自动换先手。返回大厅会断开连接，先由房主重连房间，好友再用原设备重连。')+section('棋子动效','开启特效后，移动鼠标或轻轻倾斜手机，棋子会跟着动。手机如显示「开启体感」，请点按并允许访问运动与方向。晃动只改变显示，实际落点不变。系统的减少动态效果会停用此功能。')+section('进度与操作','点顶部「返回大厅」保存离开。大厅列出未完成的进度，可直接继续或重新开始。同一玩法的两种开局分别存档。手机先点交叉点预览，再点同一点确认。点别处改选，按「取消预览」清除。多步技能逐点确认。鼠标单击落子，也可用方向键移动，回车落子。结算后不能悔棋。换设备可用「存档与同步」迁移进度。')+'<hr><small>技能围棋 · 提子为王　松月棋社</small>');
+ openBox('help','玩法说明 <small class="release">v6.8.1</small>',(!game?section('经典围棋','在「更多玩法」里点「经典围棋」，选择人机、本地双人或好友联机。9、13、19 路都从空盘开始，黑先白后。双方连续虚着后点棋串标死子，双方确认或继续下。活子和围空各计 1 点，白贴 7.5 点。进度仅在本机保存。')+'<h3>提子赛</h3>':'')+(game&&vsAI(G)?stylePicker(G.run.aiStyle||'hunt',true):'')+intro+details+(!game||!plain(G)?section('落子与施法','双方各行动一手为一个回合。连落多子只算一手。点击技能，按提示在棋盘选点，再点技能或按 Esc 取消。技能落子也须遵守提子和禁入规则。')+(m===6?'':'<p>闪电数字为能量消耗。通常初始 3 点，换手时接手方恢复 1 点，最多 8 点。非对称模式不会提高自然回能。禁言持续 3 个己方回合，期间可普通落子或虚着。锁魂链单独触发只封一手。</p>')+(game?index(G):index({mode:5})+index({mode:7})):'')+
+ section('好友联机','房主建房，把邀请链接或 7 位房间码发给好友。对局中点「申请悔棋」，经对方同意后退回你上次行动前，之后的应手也会撤回。拒绝、关闭或超时都保留原局面。两人同意再战后自动换先手。返回大厅会断开连接，先由房主重连房间，好友再用原设备重连。')+section('棋子动效','开启特效后，移动鼠标或轻轻倾斜手机时只有光影变化，剧烈晃动才会带动棋子并触发沙沙声。手机如显示「开启体感」，请点按并允许访问运动与方向。晃动只改变显示，实际落点不变。系统的减少动态效果会停用此功能。')+section('进度与操作','点顶部「返回大厅」保存离开。大厅列出未完成的进度，可直接继续或重新开始。同一玩法的两种开局分别存档。手机先点交叉点预览，再点同一点确认。点别处改选，按「取消预览」清除。多步技能逐点确认。鼠标单击落子，也可用方向键移动，回车落子。结算后不能悔棋。换设备可用「存档与同步」迁移进度。')+'<hr><small>技能围棋 · 提子为王　松月棋社</small>');
 }
 function showEnemy(){
  if(tower(G)&&G.run.foe)return foeInfo(G.run.foe,G.run.enemy,true);
@@ -2213,6 +2277,7 @@ async function copyLong(){
 }
 
 const commands={
+ classic:()=>classic.menu(),
  agreeUndo:()=>netUndo.approve(),
  direct:manualMenu,makeOffer:()=>directStart(true),pasteOffer:acceptInvitation,answerInvite:()=>directStart(false),copyLong,acceptReply,directAgain:()=>directStart(true,true),
  online:()=>netMenu(),host:()=>enterOnline(true,freshCode()),join:()=>enterOnline(false,$('roomInput').value.trim().toUpperCase()),copyInvite:copyRoom,reconnect:resumeRoom,again:agreeAgain,
@@ -2283,6 +2348,7 @@ function clearPreview(repaint=false){
  if(repaint&&view==='game')paint();
 }
 function canAim(){
+ if(classic.active)return view==='game'&&!dlg.open&&!document.querySelector('#cloudBox[open]')&&classic.canAim();
  return view==='game'&&G.winner===null&&!dlg.open&&!document.querySelector('#cloudBox[open]')&&!botTurn()&&!waiting(G);
 }
 function eventCell(e){
@@ -2296,7 +2362,11 @@ function touchChoice(k){
  if(!canAim()||k<0){clearPreview(true);return}
  // Occupied points in Go still inspect liberties on a single tap. Illegal
  // moves must not arm or commit a previous preview.
- if(!validTarget(G,sel,k,targets)){
+ if(classic.active){
+  if(G.phase==='score'||G.b[k]){clearPreview(true);act(k);return}
+  const m=window.ClassicGo.tryMove(G,k);
+  if(m.err){clearPreview(true);toast(m.err);return}
+ }else if(!validTarget(G,sel,k,targets)){
   clearPreview(true);act(k);return;
  }
  const old=touchPick;
@@ -2447,7 +2517,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)hidePrivate
 window.addEventListener('blur',hidePrivate);
 window.addEventListener('pagehide',hidePrivate);
 $('sound').onclick=()=>{data.sound=!data.sound;if(!data.sound)table?.silence();soundView();tone(528);save()};
-$('statsBtn').onclick=showStats;$('help').onclick=showHelp;
+$('statsBtn').onclick=showStats;$('help').onclick=()=>classic.active?classic.help():showHelp();
 $('undo').onclick=undo;$('restart').onclick=restart;$('cancel').onclick=cancelPick;
 $('reroll').onclick=()=>{if(reroll(G)){clearPick();render();save();reveal()}};
 $('passBtn').onclick=()=>{
@@ -2460,8 +2530,30 @@ $('passBtn').onclick=()=>{
 $('resultBtn').onclick=results;
 $('logBtn').onclick=()=>openBox('log','本局战报','<p>'+titleOf(G)+' · 共 '+G.log.length+' 手</p><div class="stack" style="margin-top:12px">'+entries()+'</div>');
 $('items').onclick=()=>{if(tower(G))showBag()};
+// 只切换正在展示的棋盘。提子赛存档、技能状态和联机协议保持独立。
+let savedCapture=null;
+const classic=window.createClassicPlay({
+ $,dlg,icon,stone,openBox,confirmBox,closeBox,clearPick,pos,toast,getPeer,freshCode,goodCode,goodToken,draw:paint,
+ mount(game){
+  if(!savedCapture)savedCapture=G;
+  cancelAI(true);clearTimeout(timer);hideCast();clearPick();window.inkFX?.stop(true);
+  G=game;view='game';useSize(G.n);
+  document.body.classList.add('weiGame');topBar();
+  $('home').querySelector('h1').textContent='经典围棋';
+  $('toast').classList.remove('show');
+  document.body.scrollTop=0;window.scrollTo(0,0);
+ },
+ unmount(){
+  if(dlg.open){dlg.close();modalKind='';decision=null}
+  clearPick();releaseBoard();G=savedCapture;savedCapture=null;useSize(G.n);view='hall';
+  document.body.classList.remove('weiGame');$('home').querySelector('h1').textContent='技能围棋';
+  $('wood').classList.remove('busy');$('toast').classList.remove('show');
+  $('weiSide').innerHTML=$('weiBar').innerHTML='';
+  render();document.body.scrollTop=0;window.scrollTo(0,0);window.songSave?.hall?.();
+ }
+});
 window.songGame={
- detach(){table?.release();window.inkFX?.stop(true);clearTimeout(timer);cancelAI(true);stopLink()},
+ detach(){classic.detach();table?.release();window.inkFX?.stop(true);clearTimeout(timer);cancelAI(true);stopLink()},
  safe:()=>view==='hall'&&!dlg.open,
  refresh(){
   if(view!=='hall'||dlg.open)return;

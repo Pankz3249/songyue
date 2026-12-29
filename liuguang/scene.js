@@ -41,8 +41,8 @@ function render(c,W,H,images,s,t,world){
  function card(id,x,y,w,rot=0,opt={}){
   if(w<1)return;
   if(world&&opt.kind){world.card(id,x,y,w,rot,opt);return}
-  const tw=images[0].width/4,th=tw*1.5;
   const h=1.5*w,mx=-w/2,my=-h/2,kind=id<0?4:L.suit(id),index=id<0?0:kind===4?1:L.rank(id)-1;
+  const tw=images[kind].width/(kind===4?2:4),th=tw*1.5;
   c.save();c.translate(x,y);
   if(opt.kind==='deck'||opt.kind==='pile')c.scale(1,.773);
   c.rotate(rot);
@@ -152,7 +152,8 @@ function render(c,W,H,images,s,t,world){
   tool('help','info','玩法说明');tool('sound',s.sound?'sound':'mute',s.sound?'关闭音效':'开启音效');
   if(g)tool('log','log','出牌记录');
   const gw=W<424?40:small?105:123;
-  btn('quality',gw===40?'':s.loading?'载入中…':world?'高配  ·  3D':'低配  ·  静态',x-gw-5,y+2,gw,36,'',small?13:14,'light','画质设置，当前'+(world?'高配 3D':'低配静态'))
+  const compactLoad=gw===40&&s.loading;
+  btn('quality',gw===40?(s.loading?'…':''):s.loading?'载入中…':world?'高配  ·  3D':'低配  ·  静态',x-gw-5,y+2,gw,36,'',small?13:14,compactLoad?null:'light','画质设置，'+(s.loading?'正在载入 3D':world?'当前高配 3D':'当前低配静态'))
  }
  function lobby(){
   const room=H-navH,config=s.config,saved=!!s.save;
@@ -240,7 +241,7 @@ function render(c,W,H,images,s,t,world){
    const bw=tight?sw:min(sw,Math.max(87,u.name.length*17+56));
    const y=v.edge+(tight?10:small?6:-4);
    const tally=u.hand.length,ac=tally===1?'#ff9571':gold;
-   spots.seats[pl]={x:v.x+(v.grip-.5)*v.w,y:v.y+v.w*(v.cardY-.5),w:Math.max(24,v.w*.082),r:0};
+   spots.seats[pl]={model:v.model,x:v.x+(v.grip-.5)*v.w,y:v.y+v.w*(v.cardY-.5),w:Math.max(24,v.w*.082),r:0};
    c.save();c.shadowColor=a?'#ffd573':'#151029ac';c.shadowBlur=a?9+pulse*9:5;
    rect(x-bw/2,y-bh/2,bw,bh,9,a?'#683b20f7':'#100e20dd',a?'#fff0b5':'#ffecbb8a',a?1.8:1);
    c.shadowColor='transparent';
@@ -412,7 +413,7 @@ function render(c,W,H,images,s,t,world){
   c.restore();
   for(let i=0;i<7;i++){
    const a=L.cast[i],x=base+(i-3)*unit,r=unit*.425,p=images[a.index],sel=i===k;
-   const sw=320;
+   const sw=320*p.width/1024;
    c.save();
    if(sel){c.shadowColor='#ffc668';c.shadowBlur=13}
    dot(x,ay,r+1,lin(x,ay-r,x,ay+r,sel?'#f5b961':'#577086',sel?'#6c472c':'#091731'),sel?'#ffe2a7':'#bcb9b4ad',sel?2:1);
@@ -463,10 +464,11 @@ function render(c,W,H,images,s,t,world){
    for(let i=0;i<2;i++){
     const q=i?'high':'low',active=!!world===!!i,yy=y+75+i*99;
     const caption=i?'高配  ·  实时 3D':'低配  ·  静态画面';
-    const note=i?'骨骼随动、高清表情，点牌友可互动':'静态人物和牌桌，关闭表情及骨骼动画';
+    const note=i?(s.mobile?'仅本次开启，按需加载模型和高清表情':'骨骼随动、高清表情，点牌友可互动'):'静态人物和牌桌，关闭表情及骨骼动画';
     rect(x+21,yy,w-42,87,13,active?'#594936':hover===q?'#284a3c':'#131c31e6',active?gold:'#809789',active?1.6:1);
     text(caption,x+39,yy+26,18,active?gold:white,700,'left',fonts);
-    if(active)text('当前',z-39,yy+26,13,gold,600,'right');
+    if(i&&s.loading)text('载入中…',z-39,yy+26,13,gold,600,'right');
+    else if(active)text('当前',z-39,yy+26,13,gold,600,'right');
     text(note,x+39,yy+58,14,'#e0ece2',400,'left',sans,w-78);
     hit(q,x+21,yy,w-42,87,caption+'，'+note)
    }
@@ -475,7 +477,7 @@ function render(c,W,H,images,s,t,world){
    const tab=(w-66)/5;
    ['auto','720','1080','1440','2160'].forEach((r,j)=>btn('res-'+r,['自动','720p','1080p','2K','4K'][j],x+21+j*(tab+6),y+316,tab,41,(s.resolution||'auto')===r?'on':'',w<380?12:14));
    text('2K 对应 1440p  ·  4K 对应 2160p',mid,y+379,13,dim);
-   text(s.loading?'正在载入高清贴图…':s.reason||(world?'按窗口比例适配，卡顿时可降低分辨率':'静态档也可选 4K，空闲时无需重绘'),mid,Y-35,14,dim,500,'center',sans,w-40);
+   text(s.loading?'可继续打牌，选静态可取消切换':s.reason||(s.mobile?'每次进入先用静态画面，切换画质无需重新发牌':world?'按窗口比例适配，卡顿时可降低分辨率':'静态档也可选 4K，空闲时无需重绘'),mid,Y-35,14,dim,500,'center',sans,w-40);
   }else if(rules){
    const lines=[
     ['接牌','每人 6 张。同花色、同数字或同功能都能接。','先出完手牌的人获胜，剩 1 张时自动提醒。'],
